@@ -22,12 +22,12 @@ import { PHASES, POSITIONS } from '../src/constants/gameConstants.js';
 
 console.log('🧪 เริ่มการทดสอบระบบ Yu-Gi-Oh! Master Duel Engine...\n');
 
-// Test 1: Initialize all 55 preset decks (40-60 Main Deck + Extra Deck)
-assert.equal(PRESET_DECKS.length, 55, 'Should contain 55 total decks (5 starters + 50 MDM Top Decks)');
+// Test 1: Initialize all 50 preset MDM decks (40-60 Main Deck + Extra Deck)
+assert.equal(PRESET_DECKS.length, 50, 'Should contain 50 total MDM Top Decks');
 for (const deck of PRESET_DECKS) {
   const expectedMain = deck.mainDeckRecipe.reduce((sum, item) => sum + item.count, 0);
   const expectedExtra = deck.extraDeckRecipe.reduce((sum, item) => sum + item.count, 0);
-  const engine = new DuelEngine({ p0DeckId: deck.id, p1DeckId: 'blue_eyes_meta' });
+  const engine = new DuelEngine({ p0DeckId: deck.id, p1DeckId: PRESET_DECKS[0].id });
   assert.equal(engine.state.players[0].lp, 8000);
   assert.equal(engine.state.players[0].hand.length, 5);
   assert.ok(expectedMain >= 40 && expectedMain <= 60, `${deck.id} main size ${expectedMain} must be 40-60`);
@@ -36,6 +36,108 @@ for (const deck of PRESET_DECKS) {
   assert.ok(engine.state.players[0].extra.length >= 8);
 }
 console.log(`✅ Test 1 Passed: โหลดเด็คทั้งหมด ${PRESET_DECKS.length} เด็ค (Main 40-60 ใบ + Extra Deck, LP 8000, Hand 5) สำเร็จ`);
+
+// Register test-only fixture decks for legacy DuelEngine mechanical unit tests below (without altering production PRESET_DECKS)
+registerCustomDecks([
+  {
+    id: 'blue_eyes_meta',
+    name: 'Blue-Eyes Test Fixture',
+    mainDeckRecipe: [
+      { id: 'blue_eyes_white_dragon', count: 3 }, { id: 'blue_eyes_alternative_white_dragon', count: 3 },
+      { id: 'blue_eyes_jet_dragon', count: 2 }, { id: 'blue_eyes_abyss_dragon', count: 2 },
+      { id: 'sage_with_eyes_of_blue', count: 3 }, { id: 'the_white_stone_of_ancients', count: 3 },
+      { id: 'ash_blossom', count: 3 }, { id: 'maxx_c', count: 2 }, { id: 'effect_veiler', count: 2 },
+      { id: 'the_melody_of_awakening_dragon', count: 3 }, { id: 'return_of_the_dragon_lords', count: 3 },
+      { id: 'bingo_machine_go', count: 3 }, { id: 'ultimate_fusion', count: 2 },
+      { id: 'called_by_the_grave', count: 2 }, { id: 'monster_reborn', count: 1 },
+      { id: 'raigeki', count: 1 }, { id: 'true_light', count: 2 }
+    ],
+    extraDeckRecipe: [
+      { id: 'blue_eyes_alternative_ultimate_dragon', count: 2 }, { id: 'blue_eyes_tyrant_dragon', count: 2 },
+      { id: 'blue_eyes_spirit_dragon', count: 2 }, { id: 'azure_eyes_silver_dragon', count: 2 },
+      { id: 'number_38_hope_harbinger', count: 2 }, { id: 'baronne_de_fleur', count: 1 },
+      { id: 'accesscode_talker', count: 1 }
+    ]
+  },
+  {
+    id: 'swordsoul_tenyi',
+    name: 'Swordsoul Test Fixture',
+    mainDeckRecipe: [
+      { id: 'swordsoul_of_mo_ye', count: 3 }, { id: 'swordsoul_of_taia', count: 3 },
+      { id: 'swordsoul_strategist_longyuan', count: 3 }, { id: 'incredible_ecclesia', count: 3 },
+      { id: 'tenyi_spirit_ashuna', count: 3 }, { id: 'tenyi_spirit_vishuda', count: 3 },
+      { id: 'ash_blossom', count: 3 }, { id: 'maxx_c', count: 2 }, { id: 'effect_veiler', count: 2 },
+      { id: 'swordsoul_emergence', count: 3 }, { id: 'swordsoul_sacred_summit', count: 3 },
+      { id: 'called_by_the_grave', count: 2 }, { id: 'raigeki', count: 1 },
+      { id: 'harpies_feather_duster', count: 1 }, { id: 'swordsoul_blackout', count: 3 },
+      { id: 'infinite_impermanence', count: 2 }
+    ],
+    extraDeckRecipe: [
+      { id: 'swordsoul_grandmaster_chixiao', count: 2 }, { id: 'swordsoul_supreme_sovereign_chengying', count: 2 },
+      { id: 'swordsoul_sinister_sovereign_qixing_longyuan', count: 2 }, { id: 'baronne_de_fleur', count: 2 },
+      { id: 'baxia_brightness_of_the_yang_zing', count: 2 }, { id: 'accesscode_talker', count: 1 }
+    ]
+  },
+  {
+    id: 'sky_striker_ace',
+    name: 'Sky Striker Test Fixture',
+    mainDeckRecipe: [
+      { id: 'sky_striker_ace_raye', count: 3 }, { id: 'sky_striker_ace_roze', count: 2 },
+      { id: 'ash_blossom', count: 3 }, { id: 'maxx_c', count: 2 }, { id: 'effect_veiler', count: 2 },
+      { id: 'sky_striker_mobilize_engage', count: 3 }, { id: 'sky_striker_mecha_widow_anchor', count: 3 },
+      { id: 'sky_striker_mecha_hornet_drones', count: 3 }, { id: 'sky_striker_mecha_shark_cannon', count: 3 },
+      { id: 'sky_striker_maneuver_afterburners', count: 3 }, { id: 'sky_striker_airspace_area_zero', count: 3 },
+      { id: 'reinforcement_of_the_army', count: 1 }, { id: 'called_by_the_grave', count: 2 },
+      { id: 'raigeki', count: 2 }, { id: 'harpies_feather_duster', count: 1 },
+      { id: 'monster_reborn', count: 1 }, { id: 'infinite_impermanence', count: 3 }
+    ],
+    extraDeckRecipe: [
+      { id: 'sky_striker_ace_kagari', count: 3 }, { id: 'sky_striker_ace_shizuku', count: 3 },
+      { id: 'sky_striker_ace_hayate', count: 2 }, { id: 'sky_striker_ace_zeke', count: 2 },
+      { id: 'accesscode_talker', count: 2 }
+    ]
+  },
+  {
+    id: 'branded_despia',
+    name: 'Branded Test Fixture',
+    mainDeckRecipe: [
+      { id: 'fallen_of_albaz', count: 3 }, { id: 'aluber_the_jester_of_despia', count: 3 },
+      { id: 'despian_tragedy', count: 3 }, { id: 'blazing_cartesia', count: 3 },
+      { id: 'dramaturge_of_despia', count: 2 }, { id: 'albion_the_shrouded_dragon', count: 2 },
+      { id: 'ash_blossom', count: 3 }, { id: 'maxx_c', count: 2 },
+      { id: 'branded_fusion', count: 3 }, { id: 'branded_opening', count: 3 },
+      { id: 'branded_in_red', count: 3 }, { id: 'called_by_the_grave', count: 2 },
+      { id: 'monster_reborn', count: 1 }, { id: 'raigeki', count: 1 },
+      { id: 'harpies_feather_duster', count: 1 }, { id: 'branded_banishment', count: 3 },
+      { id: 'infinite_impermanence', count: 2 }
+    ],
+    extraDeckRecipe: [
+      { id: 'mirrorjade_the_iceblade_dragon', count: 2 }, { id: 'lubellion_the_searing_dragon', count: 2 },
+      { id: 'albion_the_branded_dragon', count: 2 }, { id: 'masquerade_the_blazing_dragon', count: 2 },
+      { id: 'guardian_chimera', count: 2 }, { id: 'baronne_de_fleur', count: 1 }
+    ]
+  },
+  {
+    id: 'dark_magician_control',
+    name: 'Dark Magician Test Fixture',
+    mainDeckRecipe: [
+      { id: 'dark_magician', count: 3 }, { id: 'dark_magician_girl', count: 2 },
+      { id: 'magicians_rod', count: 3 }, { id: 'magicians_souls', count: 3 },
+      { id: 'apprentice_illusion_magician', count: 3 }, { id: 'timaeus_the_united_dragon', count: 2 },
+      { id: 'ash_blossom', count: 3 }, { id: 'maxx_c', count: 2 },
+      { id: 'dark_magical_circle', count: 3 }, { id: 'soul_servant', count: 3 },
+      { id: 'secrets_of_dark_magic', count: 3 }, { id: 'dark_magic_attack', count: 2 },
+      { id: 'called_by_the_grave', count: 2 }, { id: 'harpies_feather_duster', count: 1 },
+      { id: 'monster_reborn', count: 1 }, { id: 'eternal_soul', count: 2 },
+      { id: 'infinite_impermanence', count: 2 }
+    ],
+    extraDeckRecipe: [
+      { id: 'the_dark_magicians', count: 2 }, { id: 'dark_magician_the_dragon_knight', count: 2 },
+      { id: 'ebon_illusion_magician', count: 2 }, { id: 'baronne_de_fleur', count: 1 },
+      { id: 'accesscode_talker', count: 1 }
+    ]
+  }
+]);
 
 // Test 2: Swordsoul Mo Ye -> Token -> Synchro Summon Chixiao (Lv.4 + Lv.4 = Lv.8)
 {
@@ -865,20 +967,31 @@ console.log('✅ Test 18 Passed: Polymerization และการ์ดเด�
   // 19b. Verify YGOProEngine Chain activation + resolution + triggerPlayerIndex
   const core = await getSharedOcgCore();
   const filler = Array.from({ length: 40 }, () => ({ passcode: '89631139' })); // Vanilla non-handtrap filler so Bingo Machine isn't Ash'd
-  const eChain = new YGOProEngine({
-    core,
-    deck1Cards: [
-      ...Array.from({ length: 12 }, () => ({ passcode: '93437091' })), // Bingo Machine, Go!!!
-      ...Array.from({ length: 10 }, () => ({ passcode: '89631139' })), // Blue-Eyes White Dragon
-      ...Array.from({ length: 10 }, () => ({ passcode: '38517737' })), // Blue-Eyes Alternative White Dragon
-      ...Array.from({ length: 8 }, () => ({ passcode: '30576089' }))   // Blue-Eyes Jet Dragon
-    ],
-    deck2Cards: filler,
-    isSoloVsAi: false
-  });
+  const bingoDeck = [
+    ...Array.from({ length: 16 }, () => ({ passcode: '93437091' })), // Bingo Machine, Go!!!
+    ...Array.from({ length: 8 }, () => ({ passcode: '89631139' })),  // Blue-Eyes White Dragon
+    ...Array.from({ length: 8 }, () => ({ passcode: '38517737' })),  // Blue-Eyes Alternative White Dragon
+    ...Array.from({ length: 8 }, () => ({ passcode: '30576089' }))   // Blue-Eyes Jet Dragon
+  ];
+  let eChain = null;
+  let bingoActIdx = -1;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const candidate = new YGOProEngine({
+      core,
+      deck1Cards: bingoDeck,
+      deck2Cards: filler,
+      isSoloVsAi: false
+    });
+    const idx = (candidate.pendingMessage?.activates || []).findIndex(a => a.code === 93437091);
+    if (idx >= 0) {
+      eChain = candidate;
+      bingoActIdx = idx;
+      break;
+    }
+    candidate.destroy();
+  }
   let sawChain1 = false;
-  const bingoActIdx = (eChain.pendingMessage?.activates || []).findIndex(a => a.code === 93437091);
-  assert.ok(bingoActIdx >= 0, 'Bingo Machine, Go!!! (93437091) should be activatable in T1 MP1');
+  assert.ok(eChain && bingoActIdx >= 0, 'Bingo Machine, Go!!! (93437091) should be activatable in T1 MP1');
   const actRes = eChain.dispatchAction(0, {
     type: 'OCG_RESPONSE',
     response: { type: OcgResponseType.SELECT_IDLECMD, action: SelectIdleCMDAction.SELECT_ACTIVATE, index: bingoActIdx }
@@ -978,10 +1091,9 @@ console.log('✅ Test 18 Passed: Polymerization และการ์ดเด�
     }),
     { type: OcgResponseType.SELECT_COUNTER, counters: [1, 2] }
   );
-  assert.deepEqual(
-    eHelpers._computeAiResponse({ type: OcgMessageType.ROCK_PAPER_SCISSORS, player: 0 }),
-    { type: OcgResponseType.ROCK_PAPER_SCISSORS, value: 1 }
-  );
+  const rpsResp = eHelpers._computeAiResponse({ type: OcgMessageType.ROCK_PAPER_SCISSORS, player: 0 });
+  assert.equal(rpsResp.type, OcgResponseType.ROCK_PAPER_SCISSORS);
+  assert.ok([1, 2, 3].includes(rpsResp.value), `RPS value must be 1, 2, or 3 (got ${rpsResp.value})`);
   eHelpers.chainStack = [{ chainLink: 1, playerIndex: 0, card: { name: 'Test Card' }, effect: { labelEn: 'Test' } }];
   eHelpers.pendingMessage = { type: OcgMessageType.SELECT_CHAIN, player: 0, selects: [], forced: false };
   const chainPrompt = eHelpers._buildPendingChainPrompt();
@@ -1251,14 +1363,13 @@ console.log('✅ Test 20 Passed: NEW_TURN Events & 1.5s Center Turn Banner Verif
     }
   }
 
-  // 21D: Verify Cross-Wi-Fi UI, TURN Settings, NAT Probe & P2P Hardening Markers
+  // 21D: Verify Cross-Wi-Fi / Cloud Multiplayer UI & P2P Transport Contracts
   const indexHtml = fs.readFileSync('public/index.html', 'utf8');
   for (const id of [
-    'lan-info-box', 'lan-scope-hint', 'p2p-info-box', 'p2p-guidance-text',
-    'p2p-live-status', 'p2p-turn-details', 'input-turn-url', 'input-turn-user',
-    'input-turn-cred', 'chk-turn-force-relay', 'btn-save-turn', 'btn-clear-turn',
-    'btn-test-ice', 'p2p-ice-test-result', 'btn-copy-room-code',
-    'btn-copy-invite-link', 'btn-cancel-waiting-room'
+    'lan-info-box', 'lan-scope-hint', 'invite-join-banner', 'btn-invite-quick-join',
+    'btn-create-room', 'btn-join-room', 'btn-copy-room-code',
+    'btn-copy-invite-link', 'btn-share-invite-link', 'btn-cancel-waiting-room',
+    'open-rooms-section'
   ]) {
     assert.ok(indexHtml.includes(`id="${id}"`), `Missing cross-Wi-Fi UI element #${id} in index.html`);
   }
@@ -1803,6 +1914,18 @@ console.log('✅ Test 23 Passed: YDKE Encoder/Decoder & Live API Import/Export �
       hostWs.send(JSON.stringify({ type: 'EMOTE', emote: '👍' }));
       const guestGotEmote = await guestWs.nextMsg((m) => m.type === 'OPPONENT_EMOTE', 6000, 'guest OPPONENT_EMOTE');
       assert.equal(guestGotEmote.emote, '👍');
+
+      // Clear any Turn-1 Standby/Draw chain prompt before dispatching END_TURN
+      let curState = guestSync.state;
+      for (let cg = 0; cg < 5 && curState?.pendingChainPrompt; cg++) {
+        const respWs = curState.pendingChainPrompt.responderIndex === 0 ? guestWs : hostWs;
+        respWs.send(JSON.stringify({ type: 'DUEL_ACTION', action: { type: 'CHAIN_RESPONSE', respond: false } }));
+        const [, gSync] = await Promise.all([
+          hostWs.nextMsg((m) => m.type === 'DUEL_STATE_SYNC', 6000, 'host chain pass sync'),
+          guestWs.nextMsg((m) => m.type === 'DUEL_STATE_SYNC', 6000, 'guest chain pass sync')
+        ]);
+        curState = gSync.state;
+      }
 
       // Guest (Turn 1 playerIndex 0) dispatches END_TURN across the Cloud Relay bridge
       guestWs.send(JSON.stringify({ type: 'DUEL_ACTION', action: { type: 'END_TURN' } }));

@@ -193,7 +193,6 @@ video {
 button,
 a,
 [role="button"],
-.deck-filter-chip,
 .playmat-chip,
 .phase-badge,
 .duel-card,
@@ -723,47 +722,6 @@ textarea:focus {
   white-space: nowrap;
 }
 
-.deck-filter-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-
-.deck-filter-chip {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 6px 14px;
-  border-radius: var(--radius-pill);
-  background-color: var(--bg-surface-2);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.deck-filter-chip.active {
-  background-color: rgba(56, 189, 248, 0.16);
-  border-color: var(--cyan-accent);
-  color: #e0f2fe;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .deck-filter-chip:hover {
-    border-color: var(--cyan-accent);
-    background-color: var(--bg-surface-3);
-    color: #ffffff;
-  }
-}
-
 .deck-empty-notice {
   grid-column: 1 / -1;
   padding: 20px 14px;
@@ -895,6 +853,10 @@ textarea:focus {
   font-size: var(--fs-xs);
   color: var(--text-secondary);
   line-height: 1.35;
+}
+
+.deck-choice-card:has(.deck-card-delete-btn) .deck-choice-info {
+  padding-right: 36px;
 }
 
 .deck-card-delete-btn {
@@ -5925,6 +5887,19 @@ dialog.rps-dialog::backdrop {
   }
 }
 
+/* ==================== 16b. TABLET HEADER WRAP (640px - 960px) ==================== */
+@media (max-width: 960px) and (min-width: 640px) {
+  .app-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .header-nav {
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+}
+
 /* ==================== 17. COMPACT PHONE LOBBY & PORTRAIT REFINEMENTS (<= 639px) ==================== */
 @media (max-width: 639px) {
   /* Clean 2x2 Header Nav Grid — eliminates orphaned full-width Lang pill! */
@@ -5988,22 +5963,13 @@ dialog.rps-dialog::backdrop {
     min-height: 44px;
   }
 
-  .deck-filter-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
-  }
-
-  .deck-filter-chip {
-    min-height: 40px;
-    padding: 6px 14px;
-  }
-
   .deck-cards-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+
+  .deck-choice-card:has(.deck-card-delete-btn) .deck-choice-info {
+    padding-right: 46px;
   }
 
   .deck-card-delete-btn {

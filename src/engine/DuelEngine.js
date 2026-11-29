@@ -80,8 +80,8 @@ export class DuelEngine {
     this.instanceSeq = 1;
     this.triggerQueue = [];
     this.isResolvingChain = false;
-    const p0DeckDef = getPresetDeckById(config.p0DeckId || 'blue_eyes_meta');
-    const p1DeckDef = getPresetDeckById(config.p1DeckId || 'swordsoul_tenyi');
+    const p0DeckDef = getPresetDeckById(config.p0DeckId || 'mdm_elfnote');
+    const p1DeckDef = getPresetDeckById(config.p1DeckId || 'mdm_dracotail');
 
     const p0 = this.createPlayerState(0, config.p0Name || 'ผู้เล่น 1 (คุณ)', p0DeckDef);
     const p1 = this.createPlayerState(1, config.p1Name || 'ผู้เล่น 2', p1DeckDef);

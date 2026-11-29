@@ -1,13 +1,13 @@
 /**
- * @fileoverview Master Duel Meta Top 50 Competitive Decklists (Decks #6–#55)
+ * @fileoverview Master Duel Meta Top 50 Competitive Decklists (Decks #1–#50)
  */
 
 export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_elfnote",
     "name": "Elfnote (MDM)",
-    "nameTh": "6. Elfnote (Tier 2)",
-    "mdmRank": 6,
+    "nameTh": "1. Elfnote (Tier 2)",
+    "mdmRank": 1,
     "mdmTier": "Tier 2",
     "styles": [
       "SYNCHRO",
@@ -202,8 +202,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_dracotail",
     "name": "Dracotail (MDM)",
-    "nameTh": "7. Dracotail (Tier 2)",
-    "mdmRank": 7,
+    "nameTh": "2. Dracotail (Tier 2)",
+    "mdmRank": 2,
     "mdmTier": "Tier 2",
     "styles": [
       "FUSION",
@@ -374,8 +374,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_invoked",
     "name": "Invoked (MDM)",
-    "nameTh": "8. Invoked (Tier 3)",
-    "mdmRank": 8,
+    "nameTh": "3. Invoked (Tier 3)",
+    "mdmRank": 3,
     "mdmTier": "Tier 3",
     "styles": [
       "FUSION",
@@ -542,8 +542,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_blitzclique",
     "name": "Blitzclique (MDM)",
-    "nameTh": "9. Blitzclique (Tier 3)",
-    "mdmRank": 9,
+    "nameTh": "4. Blitzclique (Tier 3)",
+    "mdmRank": 4,
     "mdmTier": "Tier 3",
     "styles": [
       "FUSION",
@@ -706,8 +706,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_artmage",
     "name": "Artmage (MDM)",
-    "nameTh": "10. Artmage (Tier 2)",
-    "mdmRank": 10,
+    "nameTh": "5. Artmage (Tier 2)",
+    "mdmRank": 5,
     "mdmTier": "Tier 2",
     "styles": [
       "FUSION",
@@ -895,8 +895,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_yummy",
     "name": "Yummy (MDM)",
-    "nameTh": "11. Yummy (Tier 3)",
-    "mdmRank": 11,
+    "nameTh": "6. Yummy (Tier 3)",
+    "mdmRank": 6,
     "mdmTier": "Tier 3",
     "styles": [
       "FUSION",
@@ -1079,8 +1079,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_doomz",
     "name": "DoomZ (MDM)",
-    "nameTh": "12. DoomZ (Tier 3)",
-    "mdmRank": 12,
+    "nameTh": "7. DoomZ (Tier 3)",
+    "mdmRank": 7,
     "mdmTier": "Tier 3",
     "styles": [
       "FUSION",
@@ -1238,8 +1238,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_witchcrafter",
     "name": "Witchcrafter (MDM)",
-    "nameTh": "13. Witchcrafter (Tier 3)",
-    "mdmRank": 13,
+    "nameTh": "8. Witchcrafter (Tier 3)",
+    "mdmRank": 8,
     "mdmTier": "Tier 3",
     "styles": [
       "FUSION",
@@ -1430,8 +1430,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_rikka",
     "name": "Rikka (MDM)",
-    "nameTh": "14. Rikka (High Potential)",
-    "mdmRank": 14,
+    "nameTh": "9. Rikka (High Potential)",
+    "mdmRank": 9,
     "mdmTier": "High Potential",
     "styles": [
       "XYZ",
@@ -1577,8 +1577,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_clown_crew",
     "name": "Clown Crew (MDM)",
-    "nameTh": "15. Clown Crew (High Potential)",
-    "mdmRank": 15,
+    "nameTh": "10. Clown Crew (High Potential)",
+    "mdmRank": 10,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -1738,8 +1738,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_ryzeal_mitsurugi",
     "name": "Ryzeal Mitsurugi (MDM)",
-    "nameTh": "16. Ryzeal Mitsurugi (High Potential)",
-    "mdmRank": 16,
+    "nameTh": "11. Ryzeal Mitsurugi (High Potential)",
+    "mdmRank": 11,
     "mdmTier": "High Potential",
     "styles": [
       "XYZ",
@@ -1921,8 +1921,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_orcust",
     "name": "Orcust (MDM)",
-    "nameTh": "17. Orcust (Top Deck)",
-    "mdmRank": 17,
+    "nameTh": "12. Orcust (Top Deck)",
+    "mdmRank": 12,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -2097,8 +2097,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_magistus_fairy_tail",
     "name": "Magistus Fairy Tail (MDM)",
-    "nameTh": "18. Magistus Fairy Tail (High Potential)",
-    "mdmRank": 18,
+    "nameTh": "13. Magistus Fairy Tail (High Potential)",
+    "mdmRank": 13,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -2297,8 +2297,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_lunalight",
     "name": "Lunalight (MDM)",
-    "nameTh": "19. Lunalight (High Potential)",
-    "mdmRank": 19,
+    "nameTh": "14. Lunalight (High Potential)",
+    "mdmRank": 14,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -2469,8 +2469,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_maliss",
     "name": "Maliss (MDM)",
-    "nameTh": "20. Maliss (High Potential)",
-    "mdmRank": 20,
+    "nameTh": "15. Maliss (High Potential)",
+    "mdmRank": 15,
     "mdmTier": "High Potential",
     "styles": [
       "XYZ",
@@ -2656,8 +2656,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_phantom_knights",
     "name": "Phantom Knights (MDM)",
-    "nameTh": "21. Phantom Knights (Top Deck)",
-    "mdmRank": 21,
+    "nameTh": "16. Phantom Knights (Top Deck)",
+    "mdmRank": 16,
     "mdmTier": "Top Deck",
     "styles": [
       "XYZ",
@@ -2827,8 +2827,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_vanquish_soul_k9",
     "name": "Vanquish Soul K9 (MDM)",
-    "nameTh": "22. Vanquish Soul K9 (High Potential)",
-    "mdmRank": 22,
+    "nameTh": "17. Vanquish Soul K9 (High Potential)",
+    "mdmRank": 17,
     "mdmTier": "High Potential",
     "styles": [
       "XYZ",
@@ -3006,8 +3006,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_enneacraft",
     "name": "Enneacraft (MDM)",
-    "nameTh": "23. Enneacraft (Top Deck)",
-    "mdmRank": 23,
+    "nameTh": "18. Enneacraft (Top Deck)",
+    "mdmRank": 18,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -3171,8 +3171,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_radiant_typhoon_zoodiac",
     "name": "Radiant Typhoon Zoodiac (MDM)",
-    "nameTh": "24. Radiant Typhoon Zoodiac (High Potential)",
-    "mdmRank": 24,
+    "nameTh": "19. Radiant Typhoon Zoodiac (High Potential)",
+    "mdmRank": 19,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -3348,8 +3348,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_tearlaments",
     "name": "Tearlaments (MDM)",
-    "nameTh": "25. Tearlaments (MDM Meta)",
-    "mdmRank": 25,
+    "nameTh": "20. Tearlaments (MDM Meta)",
+    "mdmRank": 20,
     "mdmTier": "MDM Meta",
     "styles": [
       "FUSION",
@@ -3556,8 +3556,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_exosister",
     "name": "Exosister (MDM)",
-    "nameTh": "26. Exosister (High Potential)",
-    "mdmRank": 26,
+    "nameTh": "21. Exosister (High Potential)",
+    "mdmRank": 21,
     "mdmTier": "High Potential",
     "styles": [
       "XYZ"
@@ -3694,8 +3694,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_power_patron",
     "name": "Power Patron (MDM)",
-    "nameTh": "27. Power Patron (High Potential)",
-    "mdmRank": 27,
+    "nameTh": "22. Power Patron (High Potential)",
+    "mdmRank": 22,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -3859,8 +3859,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_mitsurugi",
     "name": "Mitsurugi (MDM)",
-    "nameTh": "28. Mitsurugi (High Potential)",
-    "mdmRank": 28,
+    "nameTh": "23. Mitsurugi (High Potential)",
+    "mdmRank": 23,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -4039,8 +4039,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_heros",
     "name": "HEROs (MDM)",
-    "nameTh": "29. HEROs (High Potential)",
-    "mdmRank": 29,
+    "nameTh": "24. HEROs (High Potential)",
+    "mdmRank": 24,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -4247,8 +4247,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_darklord",
     "name": "Darklord (MDM)",
-    "nameTh": "30. Darklord (Top Deck)",
-    "mdmRank": 30,
+    "nameTh": "25. Darklord (Top Deck)",
+    "mdmRank": 25,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -4414,8 +4414,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_tenpai_dragon",
     "name": "Tenpai Dragon (MDM)",
-    "nameTh": "31. Tenpai Dragon (Top Deck)",
-    "mdmRank": 31,
+    "nameTh": "26. Tenpai Dragon (Top Deck)",
+    "mdmRank": 26,
     "mdmTier": "Top Deck",
     "styles": [
       "SYNCHRO",
@@ -4590,8 +4590,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_odion",
     "name": "Odion (MDM)",
-    "nameTh": "32. Odion (Top Deck)",
-    "mdmRank": 32,
+    "nameTh": "27. Odion (Top Deck)",
+    "mdmRank": 27,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -4779,8 +4779,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_labrynth",
     "name": "Labrynth (MDM)",
-    "nameTh": "33. Labrynth (High Potential)",
-    "mdmRank": 33,
+    "nameTh": "28. Labrynth (High Potential)",
+    "mdmRank": 28,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -4959,8 +4959,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_k9",
     "name": "K9 (MDM)",
-    "nameTh": "34. K9 (High Potential)",
-    "mdmRank": 34,
+    "nameTh": "29. K9 (High Potential)",
+    "mdmRank": 29,
     "mdmTier": "High Potential",
     "styles": [
       "XYZ"
@@ -5125,8 +5125,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_resonators",
     "name": "Resonators (MDM)",
-    "nameTh": "35. Resonators (High Potential)",
-    "mdmRank": 35,
+    "nameTh": "30. Resonators (High Potential)",
+    "mdmRank": 30,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -5304,8 +5304,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_magnet_warrior",
     "name": "Magnet Warrior (MDM)",
-    "nameTh": "36. Magnet Warrior (High Potential)",
-    "mdmRank": 36,
+    "nameTh": "31. Magnet Warrior (High Potential)",
+    "mdmRank": 31,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -5489,8 +5489,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_kewl_tune",
     "name": "Kewl Tune (MDM)",
-    "nameTh": "37. Kewl Tune (Top Deck)",
-    "mdmRank": 37,
+    "nameTh": "32. Kewl Tune (Top Deck)",
+    "mdmRank": 32,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -5660,8 +5660,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_chimera",
     "name": "Chimera (MDM)",
-    "nameTh": "38. Chimera (Top Deck)",
-    "mdmRank": 38,
+    "nameTh": "33. Chimera (Top Deck)",
+    "mdmRank": 33,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -5825,8 +5825,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_railway",
     "name": "Railway (MDM)",
-    "nameTh": "39. Railway (Top Deck)",
-    "mdmRank": 39,
+    "nameTh": "34. Railway (Top Deck)",
+    "mdmRank": 34,
     "mdmTier": "Top Deck",
     "styles": [
       "XYZ",
@@ -6000,8 +6000,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_cyber_dragon",
     "name": "Cyber Dragon (MDM)",
-    "nameTh": "40. Cyber Dragon (Top Deck)",
-    "mdmRank": 40,
+    "nameTh": "35. Cyber Dragon (Top Deck)",
+    "mdmRank": 35,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -6192,8 +6192,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_snake_eye_yummy",
     "name": "Snake-Eye Yummy (MDM)",
-    "nameTh": "41. Snake-Eye Yummy (High Potential)",
-    "mdmRank": 41,
+    "nameTh": "36. Snake-Eye Yummy (High Potential)",
+    "mdmRank": 36,
     "mdmTier": "High Potential",
     "styles": [
       "FUSION",
@@ -6380,8 +6380,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_spyral",
     "name": "SPYRAL (MDM)",
-    "nameTh": "42. SPYRAL (MDM Meta)",
-    "mdmRank": 42,
+    "nameTh": "37. SPYRAL (MDM Meta)",
+    "mdmRank": 37,
     "mdmTier": "MDM Meta",
     "styles": [
       "FUSION",
@@ -6581,8 +6581,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_synchrons",
     "name": "Synchrons (MDM)",
-    "nameTh": "43. Synchrons (High Potential)",
-    "mdmRank": 43,
+    "nameTh": "38. Synchrons (High Potential)",
+    "mdmRank": 38,
     "mdmTier": "High Potential",
     "styles": [
       "SYNCHRO"
@@ -6767,8 +6767,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_crystron_k9",
     "name": "Crystron K9 (MDM)",
-    "nameTh": "44. Crystron K9 (High Potential)",
-    "mdmRank": 44,
+    "nameTh": "39. Crystron K9 (High Potential)",
+    "mdmRank": 39,
     "mdmTier": "High Potential",
     "styles": [
       "SYNCHRO",
@@ -6943,8 +6943,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_exodia",
     "name": "Exodia (MDM)",
-    "nameTh": "45. Exodia (Top Deck)",
-    "mdmRank": 45,
+    "nameTh": "40. Exodia (Top Deck)",
+    "mdmRank": 40,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -7171,8 +7171,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_lightsworn",
     "name": "Lightsworn (MDM)",
-    "nameTh": "46. Lightsworn (Top Deck)",
-    "mdmRank": 46,
+    "nameTh": "41. Lightsworn (Top Deck)",
+    "mdmRank": 41,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -7352,8 +7352,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_d_d_d",
     "name": "D/D/D (MDM)",
-    "nameTh": "47. D/D/D (Top Deck)",
-    "mdmRank": 47,
+    "nameTh": "42. D/D/D (Top Deck)",
+    "mdmRank": 42,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -7521,8 +7521,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_r_b",
     "name": "R.B. (MDM)",
-    "nameTh": "48. R.B. (Top Deck)",
-    "mdmRank": 48,
+    "nameTh": "43. R.B. (Top Deck)",
+    "mdmRank": 43,
     "mdmTier": "Top Deck",
     "styles": [
       "SYNCHRO",
@@ -7696,8 +7696,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_shaddoll",
     "name": "Shaddoll (MDM)",
-    "nameTh": "49. Shaddoll (Top Deck)",
-    "mdmRank": 49,
+    "nameTh": "44. Shaddoll (Top Deck)",
+    "mdmRank": 44,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -7855,8 +7855,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_tellarknight",
     "name": "Tellarknight (MDM)",
-    "nameTh": "50. Tellarknight (High Potential)",
-    "mdmRank": 50,
+    "nameTh": "45. Tellarknight (High Potential)",
+    "mdmRank": 45,
     "mdmTier": "High Potential",
     "styles": [
       "SYNCHRO",
@@ -8027,8 +8027,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_fur_hire",
     "name": "Fur Hire (MDM)",
-    "nameTh": "51. Fur Hire (Top Deck)",
-    "mdmRank": 51,
+    "nameTh": "46. Fur Hire (Top Deck)",
+    "mdmRank": 46,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -8203,8 +8203,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_mermail_atlantean",
     "name": "Mermail Atlantean (MDM)",
-    "nameTh": "52. Mermail Atlantean (High Potential)",
-    "mdmRank": 52,
+    "nameTh": "47. Mermail Atlantean (High Potential)",
+    "mdmRank": 47,
     "mdmTier": "High Potential",
     "styles": [
       "SYNCHRO",
@@ -8387,8 +8387,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_mathmech",
     "name": "Mathmech (MDM)",
-    "nameTh": "53. Mathmech (MDM Meta)",
-    "mdmRank": 53,
+    "nameTh": "48. Mathmech (MDM Meta)",
+    "mdmRank": 48,
     "mdmTier": "MDM Meta",
     "styles": [
       "FUSION",
@@ -8583,8 +8583,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_gem_knights",
     "name": "Gem-Knights (MDM)",
-    "nameTh": "54. Gem-Knights (Top Deck)",
-    "mdmRank": 54,
+    "nameTh": "49. Gem-Knights (Top Deck)",
+    "mdmRank": 49,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",
@@ -8754,8 +8754,8 @@ export const MDM_TOP50_DECKS = [
   {
     "id": "mdm_radiant_typhoon",
     "name": "Radiant Typhoon (MDM)",
-    "nameTh": "55. Radiant Typhoon (Top Deck)",
-    "mdmRank": 55,
+    "nameTh": "50. Radiant Typhoon (Top Deck)",
+    "mdmRank": 50,
     "mdmTier": "Top Deck",
     "styles": [
       "FUSION",

@@ -133,7 +133,8 @@ function scorePlace(p, strategy, view, linkInfo, hasPendulum, linkMarkers) {
 
 export function decidePlace(brain, msg, view) {
   const count = Math.max(1, Number(msg.count ?? 1));
-  const available = decodeAvailablePlaces(msg.field_mask ?? 0, view.me);
+  const actor = typeof msg.player === 'number' ? msg.player : view.me;
+  const available = decodeAvailablePlaces(msg.field_mask ?? 0, actor);
   if (!available.length) {
     return { type: msg.type ?? 'SELECT_PLACE', places: [], reason: 'no-place' };
   }

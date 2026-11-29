@@ -307,6 +307,19 @@ function scoreSpecialSummon(card, info, strategy, kb, view, msg, pendCtx) {
     return 650;
   }
 
+  // The Bystial Lubellion (32731036): ห้ามสังเวยบอส Extra Deck / Omni-Negate ที่เก่งกว่า (เช่น Hot Red Dragon Archfiend Abyss 3200) เพื่อเรียก Lubellion (2500)
+  if (strategy !== 'simple' && card.code === 32731036) {
+    const lv6Plus = myField.filter((m) => m.level >= 6);
+    if (lv6Plus.length > 0) {
+      const lubVal = ownCardValue(card, kb);
+      const hasExpendableLv6 = lv6Plus.some((m) => {
+        const mInfo = kb.info(m.code);
+        return !KEY_BOSS_CODES.has(m.code) && !mInfo.roles.has('negate') && ownCardValue(m, kb) <= lubVal + 400;
+      });
+      if (!hasExpendableLv6) return -100;
+    }
+  }
+
   // Sky Striker Link-1 discipline: ป้องกันการวน Link-1 ทิ้งเปล่า
   if (strategy !== 'simple') {
     const hasShizuku = myField.some((c) => c.code === CARD_SKY_STRIKER_SHIZUKU);

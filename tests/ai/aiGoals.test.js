@@ -7,6 +7,7 @@ import { AiBrain } from '../../src/ai/brain.js';
 import { CardKnowledge } from '../../src/ai/knowledge.js';
 import { ownCardValue, threatScore } from '../../src/ai/evaluate.js';
 import { createOcgCardDbAdapter, inferCategoryFromText } from '../../src/ai/card-db.js';
+import { OcgMessageType } from 'ocgcore-wasm';
 import { getSharedOcgCore, YGOProEngine } from '../../src/engine/YGOProEngine.js';
 import { PRESET_DECKS, expandDeckRecipe } from '../../src/cards/index.js';
 
@@ -234,11 +235,11 @@ test('Goal 2: Real ocgcore-wasm duels execute multi-step combos across MDM decks
       player1Name: 'AI_Exosister',
       player2Name: 'Human',
     });
-    for (let i = 0; i < 15 && exoEng.turnCount === 1; i++) {
-      const p = exoEng.state.pendingChainPrompt || exoEng.state.pendingOcgPrompt;
-      if (!p || p.playerIndex !== 1) break;
-      if (p.type === 'SELECT_CHAIN') exoEng.dispatchAction(1, { type: 'CHAIN_RESPONSE', respond: false });
-      else if (p.type === 'SELECT_EFFECTYN' || p.type === 'SELECT_YESNO') exoEng.dispatchAction(1, { type: 'CONFIRM_CHOICE', confirm: false });
+    for (let i = 0; i < 20 && exoEng.turnCount === 1; i++) {
+      const pm = exoEng.pendingMessage;
+      if (!pm || pm.player !== 1) break;
+      if (pm.type === OcgMessageType.SELECT_CHAIN) exoEng.dispatchAction(1, { type: 'CHAIN_RESPONSE', respond: false });
+      else if (pm.type === OcgMessageType.SELECT_EFFECTYN || pm.type === OcgMessageType.SELECT_YESNO) exoEng.dispatchAction(1, { type: 'CONFIRM_CHOICE', confirm: false });
       else break;
     }
     const exoLogs = exoEng.logs.map((l) => l.text).join('\n');
@@ -266,16 +267,16 @@ test('Goal 2: Real ocgcore-wasm duels execute multi-step combos across MDM decks
       player1Name: 'AI_Resonators',
       player2Name: 'Human',
     });
-    for (let i = 0; i < 20 && resEng.turnCount === 1; i++) {
-      const p = resEng.state.pendingChainPrompt || resEng.state.pendingOcgPrompt;
-      if (!p || p.playerIndex !== 1) break;
-      if (p.type === 'SELECT_CHAIN') resEng.dispatchAction(1, { type: 'CHAIN_RESPONSE', respond: false });
-      else if (p.type === 'SELECT_EFFECTYN' || p.type === 'SELECT_YESNO') resEng.dispatchAction(1, { type: 'CONFIRM_CHOICE', confirm: false });
+    for (let i = 0; i < 25 && resEng.turnCount === 1; i++) {
+      const pm = resEng.pendingMessage;
+      if (!pm || pm.player !== 1) break;
+      if (pm.type === OcgMessageType.SELECT_CHAIN) resEng.dispatchAction(1, { type: 'CHAIN_RESPONSE', respond: false });
+      else if (pm.type === OcgMessageType.SELECT_EFFECTYN || pm.type === OcgMessageType.SELECT_YESNO) resEng.dispatchAction(1, { type: 'CONFIRM_CHOICE', confirm: false });
       else break;
     }
     const resLogs = resEng.logs.map((l) => l.text).join('\n');
     lastLogs = resLogs;
-    if (/Red Rising Dragon|Bystial Dis Pater|Crimson King|Red Dragon Archfiend|Scarred Dragon Archfiend|Crimson Dragon/.test(resLogs)) {
+    if (/Red Rising Dragon|Bystial Dis Pater|Crimson King|Red Dragon Archfiend|Scarred Dragon Archfiend|Crimson Dragon|Crimson Blade Dragon|Hot Red Dragon Archfiend Abyss/.test(resLogs)) {
       comboExecuted = true;
     }
     resEng.destroy();

@@ -810,7 +810,7 @@ export class MultiplayerManager {
       this.playerIndex = 0;
       this.hostInfo = {
         name: String(playerName || '').trim() || 'Duelist 1',
-        deckId: deckId || 'blue_eyes_meta',
+        deckId: deckId || 'mdm_elfnote',
         customDeck: customPayload.customDeck || null,
         customCards: Array.isArray(customPayload.customCards) ? customPayload.customCards : []
       };
@@ -916,7 +916,7 @@ export class MultiplayerManager {
       this.playerIndex = 1;
       this.guestInfo = {
         name: String(playerName || '').trim() || 'Duelist 2',
-        deckId: deckId || 'swordsoul_tenyi',
+        deckId: deckId || 'mdm_dracotail',
         customDeck: customPayload.customDeck || null,
         customCards: Array.isArray(customPayload.customCards) ? customPayload.customCards : []
       };
@@ -1045,7 +1045,7 @@ export class MultiplayerManager {
         this.hostInfo.name = distinct.hostName;
         this.guestInfo = {
           name: distinct.guestName,
-          deckId: msg.deckId || 'swordsoul_tenyi',
+          deckId: msg.deckId || 'mdm_dracotail',
           customDeck: msg.customDeck || null,
           customCards: Array.isArray(msg.customCards) ? msg.customCards : []
         };

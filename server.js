@@ -367,7 +367,7 @@ function getPublicRoomList() {
       list.push({
         code: room.code,
         hostName: room.hostInfo?.name || 'ผู้เล่นโฮสต์',
-        hostDeckId: room.hostInfo?.deckId || 'blue_eyes_meta',
+        hostDeckId: room.hostInfo?.deckId || 'mdm_elfnote',
         createdAt: room.createdAt
       });
     }
@@ -802,9 +802,9 @@ async function startWsRoomDuelFromRps(room, firstSeat, { rematch = false } = {})
   if (room.engine) room.engine.destroy();
   room.engine = await createYgoProEngineForDecks({
     p0Name: firstInfo?.name || 'Duelist 1',
-    p0DeckId: firstInfo?.deckId || 'blue_eyes_meta',
+    p0DeckId: firstInfo?.deckId || 'mdm_elfnote',
     p1Name: secondInfo?.name || 'Duelist 2',
-    p1DeckId: secondInfo?.deckId || 'swordsoul_tenyi',
+    p1DeckId: secondInfo?.deckId || 'mdm_dracotail',
     isSoloVsAi: false
   });
   room.status = 'PLAYING';
@@ -1291,9 +1291,9 @@ async function handleClientMessage(ws, msg) {
           const stepCollector = createAiStepCollector(0, soloDuelId);
           const engine = await createYgoProEngineForDecks({
             p0Name: msg.playerName || 'Player 1',
-            p0DeckId: msg.playerDeckId || 'blue_eyes_meta',
+            p0DeckId: msg.playerDeckId || 'mdm_elfnote',
             p1Name: formatAiDisplayName(aiDifficulty),
-            p1DeckId: msg.aiDeckId || 'swordsoul_tenyi',
+            p1DeckId: msg.aiDeckId || 'mdm_dracotail',
             isSoloVsAi: true,
             humanStartsFirst,
             aiDifficulty,
@@ -1341,7 +1341,7 @@ async function handleClientMessage(ws, msg) {
           guestToken: null,
           hostInfo: {
             name: String(msg.playerName || '').trim() || 'Duelist 1',
-            deckId: msg.deckId || 'blue_eyes_meta',
+            deckId: msg.deckId || 'mdm_elfnote',
             customDeck: msg.customDeck || null,
             customCards: Array.isArray(msg.customCards) ? msg.customCards : []
           },
@@ -1406,7 +1406,7 @@ async function handleClientMessage(ws, msg) {
         room.guestToken = guestToken;
         room.guestInfo = {
           name: distinct.guestName,
-          deckId: msg.deckId || 'swordsoul_tenyi',
+          deckId: msg.deckId || 'mdm_dracotail',
           customDeck: msg.customDeck || null,
           customCards: Array.isArray(msg.customCards) ? msg.customCards : []
         };

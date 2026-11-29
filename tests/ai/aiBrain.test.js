@@ -172,7 +172,7 @@ test('chain.js: Hard holds Ash Blossom against low-danger non-search effect, fir
     turnPlayer: 1,
     phase: 'main1',
     players: [{ lp: 8000 }, { lp: 8000 }],
-    chain: [{ player: 1, code: 56495147, location: LOC.SZONE, sequence: 0, category: CATEGORY.SEARCH }],
+    chain: [{ player: 1, code: 56465981, location: LOC.SZONE, sequence: 0, category: CATEGORY.SEARCH }],
   });
   const decOwn = hard.decide(
     {

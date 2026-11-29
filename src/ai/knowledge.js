@@ -50,11 +50,11 @@ const BUILTIN = {
 
   // === Swordsoul ===
   20001443: { name: 'Swordsoul of Mo Ye', roles: ['starter', 'extender'], category: CATEGORY.SPECIAL_SUMMON | CATEGORY.TOKEN | CATEGORY.DRAW },
-  56495147: { name: 'Swordsoul Emergence', roles: ['searcher', 'starter'], category: CATEGORY.SEARCH },
+  56465981: { name: 'Swordsoul Emergence', roles: ['searcher', 'starter'], category: CATEGORY.SEARCH },
   55273560: { name: 'Incredible Ecclesia, the Virtuous', roles: ['starter', 'extender'], category: CATEGORY.SPECIAL_SUMMON },
-  74069667: { name: 'Swordsoul Strategist Longyuan', roles: ['extender'], category: CATEGORY.SPECIAL_SUMMON | CATEGORY.TOKEN },
+  93490856: { name: 'Swordsoul Strategist Longyuan', roles: ['extender'], category: CATEGORY.SPECIAL_SUMMON | CATEGORY.TOKEN },
   69248256: { name: 'Swordsoul Grandmaster - Chixiao', roles: ['boss', 'searcher', 'negate'], counters: ['monster_effect_field'], category: CATEGORY.SEARCH | CATEGORY.DISABLE },
-  4810828: { name: 'Swordsoul Supreme Sovereign - Chengying', roles: ['boss', 'removal'], category: CATEGORY.REMOVE },
+  96633955: { name: 'Swordsoul Supreme Sovereign - Chengying', roles: ['boss', 'removal'], category: CATEGORY.REMOVE },
   47710198: { name: 'Swordsoul Sinister Sovereign - Qixing Longyuan', roles: ['boss', 'removal'], category: CATEGORY.REMOVE | CATEGORY.DRAW },
 
   // === Maliss ===
@@ -207,7 +207,7 @@ const BUILTIN = {
   44146295: { name: 'Mirrorjade the Iceblade Dragon', roles: ['boss', 'removal'], category: CATEGORY.REMOVE },
   70534340: { name: 'Lubellion the Searing Dragon', roles: ['extender', 'boss'], category: CATEGORY.SPECIAL_SUMMON },
   87746184: { name: 'Albion the Branded Dragon', roles: ['extender', 'searcher'], category: CATEGORY.SPECIAL_SUMMON | CATEGORY.SEARCH },
-  60242223: { name: 'Despian Tragedy', roles: ['searcher'], category: CATEGORY.SEARCH },
+  36577931: { name: 'Despian Tragedy', roles: ['searcher'], category: CATEGORY.SEARCH },
 
   // === Sky Striker ===
   63166095: { name: 'Sky Striker Mobilize - Engage!', roles: ['searcher', 'starter'], category: CATEGORY.SEARCH | CATEGORY.DRAW },
