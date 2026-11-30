@@ -1930,6 +1930,26 @@ textarea:focus {
   gap: 4px;
   min-width: 0;
   overflow: hidden;
+  flex-shrink: 1;
+}
+
+.opp-hand-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background-color: var(--gold-soft);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-bright);
+  font-family: var(--font-num);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .opp-hand-card-back {
@@ -3157,22 +3177,22 @@ textarea:focus {
   z-index: 2;
 }
 
-/* Floating Chain Prompt Bar & Field-Pick Action Banner (Translucent + Clears Playmat Zones) */
+/* Floating Chain Prompt Bar & Field-Pick Action Banner (High-Contrast WCAG AA + Clears Command Rail) */
 .chain-prompt-bar {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 84px;
+  bottom: clamp(152px, 19.5dvh, 180px);
   width: min(94%, 760px);
   max-width: calc(100% - 16px);
-  max-height: 32dvh;
+  max-height: 30dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
   z-index: var(--z-chain-bar);
-  background: linear-gradient(180deg, rgba(12, 20, 38, 0.64) 0%, rgba(6, 10, 20, 0.72) 100%);
-  border: 1.5px solid rgba(245, 197, 66, 0.62);
+  background: linear-gradient(180deg, rgba(10, 17, 32, 0.94) 0%, rgba(6, 10, 20, 0.97) 100%);
+  border: 1.5px solid rgba(245, 197, 66, 0.78);
   border-radius: var(--radius-lg);
-  padding: 8px 12px;
+  padding: 10px 14px;
   box-shadow: var(--shadow-lg);
   transition: transform var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out);
 }
@@ -3533,6 +3553,7 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   width: 68px;
   min-width: 68px;
   height: 99px;
+  flex-shrink: 0;
 }
 
 .hand-card-item .card-mini-title,
@@ -3614,7 +3635,33 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   }
 
   .self-hand-container .hand-card-item + .hand-card-item {
-    margin-left: var(--hand-overlap-collapsed, 4px);
+    margin-left: var(--hand-overlap-collapsed, 6px);
+  }
+
+  /* 7-20+ card hands on Desktop: zero card overlap, clean horizontal scroll tray with vertical hover buffer */
+  .self-hand-container[data-hand-scroll="1"] {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: calc(100% - 150px);
+    justify-content: safe center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-gold) transparent;
+    padding: 20px 10px 6px;
+    margin: -20px 0 0;
+    transform: none !important;
+  }
+
+  .self-hand-container[data-hand-scroll="1"] .hand-card-item {
+    --hand-card-w: clamp(62px, 5.2vw, 76px);
+    flex-shrink: 0;
+    transform: none;
+  }
+
+  .self-hand-container[data-hand-scroll="1"] .hand-card-item:hover {
+    transform: translateY(-10px) scale(1.05);
   }
 
   .player-bottom-dock.hand-suppressed .self-hand-container,
@@ -5604,11 +5651,14 @@ dialog.rps-dialog::backdrop {
 
   /* Portrait Battlefield Fullscreen Single-Screen Fit */
   .battlefield-area {
-    --side-w: calc(clamp(54px, 15.2vw, 76px) * var(--field-scale));
-    --field-gap: clamp(3px, 0.8vw, 5px);
-    --slot-w: calc(clamp(40px, min(calc((100vw - 12px - (var(--side-w) * 2) - (var(--field-gap) * 6)) / 5), calc((100dvh - 285px) / 5.55 * 59 / 86)), 66px) * var(--field-scale));
+    --side-w: calc(clamp(50px, 14.4vw, 72px) * var(--field-scale));
+    --field-gap: clamp(2px, 0.7vw, 4px);
+    --slot-w: calc(clamp(38px, min(calc((100vw - 24px - (var(--side-w) * 2) - (var(--field-gap) * 6)) / 5), calc((100dvh - 285px) / 5.55 * 59 / 86)), 64px) * var(--field-scale));
     --slot-h: calc(var(--slot-w) * 86 / 59);
     --mobile-dock-h: 120px;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
     height: 100%;
     min-height: 0;
     padding: max(4px, env(safe-area-inset-top, 0px)) max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
@@ -5657,12 +5707,23 @@ dialog.rps-dialog::backdrop {
 
   .opp-hand-bar {
     gap: 2px;
-    max-width: 82px;
+    max-width: 100px;
   }
 
   .opp-hand-card-back {
     width: 13px;
     height: 19px;
+  }
+
+  .opp-hand-bar:has(.opp-hand-count-badge) .opp-hand-card-back:nth-of-type(n+4) {
+    display: none;
+  }
+
+  .opp-hand-count-badge {
+    min-width: 22px;
+    height: 19px;
+    padding: 0 4px;
+    font-size: 0.62rem;
   }
 
   /* Playmat on Portrait: zero wasted green void, honors data-field-scale visually! */
@@ -5709,9 +5770,17 @@ dialog.rps-dialog::backdrop {
   }
 
   .phase-orb {
-    width: clamp(44px, calc(var(--slot-w) * 0.96), 54px);
-    height: clamp(44px, calc(var(--slot-w) * 0.96), 54px);
-    font-size: 0.6875rem;
+    width: 100%;
+    max-width: var(--side-w);
+    height: auto;
+    min-height: 44px;
+    border-radius: 12px;
+    padding: 4px 3px;
+    font-size: 0.64rem;
+    line-height: 1.15;
+    text-align: center;
+    overflow: hidden;
+    flex-shrink: 0;
   }
 
   /* Phase Stepper Bar on Portrait: >= 36px touch height, crisp 11px+ text */
@@ -5784,9 +5853,15 @@ dialog.rps-dialog::backdrop {
 
   .self-hand-container {
     gap: 8px;
-    padding: 4px 6px;
+    padding: 6px 8px;
+    justify-content: safe center;
+    overflow-x: auto;
+    overflow-y: hidden;
     touch-action: pan-x;
     overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-gold) transparent;
   }
 
   .self-hand-container .hand-card-item {
@@ -5794,6 +5869,9 @@ dialog.rps-dialog::backdrop {
     width: var(--hand-w);
     min-width: var(--hand-w);
     height: calc(var(--hand-w) * 86 / 59);
+    flex-shrink: 0;
+    margin-left: 0 !important;
+    scroll-snap-align: start;
     transform: none;
   }
 
@@ -5887,7 +5965,68 @@ dialog.rps-dialog::backdrop {
   }
 }
 
-/* ==================== 16b. TABLET HEADER WRAP (640px - 960px) ==================== */
+/* ==================== 16b. TABLET HEADER WRAP & MOBILE/TABLET QUICK-LAUNCH BAR ==================== */
+.mobile-lobby-quickbar {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  #screen-lobby.active {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-lobby-quickbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 39;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px max(14px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+    background-color: var(--bg-surface-1);
+    border-top: 1.5px solid var(--border-gold);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.5);
+  }
+
+  .mobile-quickbar-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .mobile-quickbar-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    line-height: 1.1;
+  }
+
+  .mobile-quickbar-deck {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--gold-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+
+  .mobile-quickbar-cta {
+    min-height: 44px;
+    padding: 8px 18px;
+    font-size: 0.875rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
 @media (max-width: 960px) and (min-width: 640px) {
   .app-header {
     flex-wrap: wrap;

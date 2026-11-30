@@ -760,6 +760,9 @@ function renderSelectedDeckSummary() {
   const summary = getDeckDisplaySummary(deck, lang);
   const guide = getDeckDisplayGuide(deck, lang);
 
+  const quickbarDeckEl = document.getElementById('mobile-quickbar-deck-name');
+  if (quickbarDeckEl) quickbarDeckEl.textContent = title;
+
   summaryEl.innerHTML = `
     <div class="summary-header">
       <div>
@@ -2583,24 +2586,28 @@ function renderDuelScreen(renderOpts = {}) {
   setTextIfChanged('opp-gy-mat-count', opp.gy.length);
   setTextIfChanged('opp-banished-mat-count', opp.banished.length);
 
-  // Opponent Hand Backs (delta update — only append/remove changed count)
+  // Opponent Hand Backs (cap visible card backs to 6 + explicit count badge for large hands like 20 cards)
   const oppHandBar = document.getElementById('opp-hand-bar');
   if (oppHandBar) {
     const targetOppHandLen = opp.hand.length;
     const oppHandSig = `OH:${targetOppHandLen}`;
-    if (zoneRenderCache.zones.get('opp-hand') !== oppHandSig || oppHandBar.children.length !== targetOppHandLen) {
-      while (oppHandBar.children.length > targetOppHandLen) {
-        oppHandBar.lastElementChild?.remove();
+    if (zoneRenderCache.zones.get('opp-hand') !== oppHandSig) {
+      const visibleBacks = Math.min(targetOppHandLen, 6);
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < visibleBacks; i++) {
+        const back = document.createElement('div');
+        back.className = 'opp-hand-card-back';
+        frag.appendChild(back);
       }
-      if (oppHandBar.children.length < targetOppHandLen) {
-        const frag = document.createDocumentFragment();
-        for (let i = oppHandBar.children.length; i < targetOppHandLen; i++) {
-          const back = document.createElement('div');
-          back.className = 'opp-hand-card-back';
-          frag.appendChild(back);
-        }
-        oppHandBar.appendChild(frag);
+      if (targetOppHandLen > visibleBacks) {
+        const moreBadge = document.createElement('span');
+        moreBadge.className = 'opp-hand-count-badge';
+        moreBadge.textContent = `+${targetOppHandLen - visibleBacks}`;
+        moreBadge.title = `Opponent Hand: ${targetOppHandLen} cards`;
+        frag.appendChild(moreBadge);
       }
+      oppHandBar.replaceChildren(frag);
+      oppHandBar.setAttribute('aria-label', `Opponent Hand: ${targetOppHandLen} cards`);
       zoneRenderCache.zones.set('opp-hand', oppHandSig);
     }
   }
@@ -2721,19 +2728,13 @@ function renderDuelScreen(renderOpts = {}) {
       handContainer.innerHTML = '';
       const handFrag = document.createDocumentFragment();
       const handMid = (handCount - 1) / 2;
-      const maxFanSpread = Math.min(20, Math.max(0, (handCount - 1) * 3.5));
-      const estCardW = 74;
-      const maxCollapsedW = 390;
-      const maxExpandedW = 760;
-      const collapsedOverlap = handCount <= 5
-        ? 4
-        : Math.max(-52, Math.min(-6, -Math.ceil((handCount * estCardW - maxCollapsedW) / Math.max(1, handCount - 1))));
-      const expandedOverlap = handCount <= 8
-        ? 6
-        : Math.max(-34, Math.min(2, -Math.ceil((handCount * estCardW - maxExpandedW) / Math.max(1, handCount - 1))));
-      handContainer.style.setProperty('--hand-overlap-collapsed', `${collapsedOverlap}px`);
-      handContainer.style.setProperty('--hand-overlap-expanded', `${expandedOverlap}px`);
+      const isScrollableHand = handCount >= 7;
+      const maxFanSpread = isScrollableHand ? 0 : Math.min(18, Math.max(0, (handCount - 1) * 3.2));
+      // Zero negative margins: cards NEVER overlap on top of each other (even at 20+ cards)
+      handContainer.style.setProperty('--hand-overlap-collapsed', '6px');
+      handContainer.style.setProperty('--hand-overlap-expanded', '8px');
       handContainer.dataset.handDense = handCount >= 6 ? '1' : '0';
+      handContainer.dataset.handScroll = isScrollableHand ? '1' : '0';
       me.hand.forEach((card, idx) => {
         const cardActions = legal.handActions?.[card.instanceId] || [];
         const canActivate = cardActions.some(
@@ -7285,12 +7286,58 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Close mobile card detail quick-view on Escape
+  // Sticky Mobile/Tablet Quick-Launch Bar -> triggers Solo Duel
+  document.getElementById('btn-mobile-quick-duel')?.addEventListener('click', () => {
+    document.getElementById('btn-start-solo')?.click();
+  });
+
+  // Smooth horizontal mouse-wheel scrolling when holding 7-20+ cards on Desktop
+  document.getElementById('self-hand-container')?.addEventListener('wheel', (ev) => {
+    const el = ev.currentTarget;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+      ev.preventDefault();
+      el.scrollLeft += ev.deltaY;
+    }
+  }, { passive: false });
+
+  // Global Keyboard & Quick-Access Ergonomics:
+  // - Lobby: '/' focuses deck search; 'Escape' blurs deck search
+  // - Duel: 'Escape' closes mobile card detail; 'p' quick-passes an active chain prompt
   document.addEventListener('keydown', (ev) => {
+    const activeTag = document.activeElement?.tagName;
+    const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT' || document.activeElement?.isContentEditable;
+
     if (ev.key === 'Escape') {
       const preview = document.getElementById('mobile-card-preview');
       if (preview && !preview.classList.contains('hidden')) {
         closeMobileCardDetail();
+        return;
+      }
+      const searchInput = document.getElementById('input-deck-search');
+      if (searchInput && document.activeElement === searchInput) {
+        searchInput.blur();
+      }
+      return;
+    }
+
+    if (isTyping || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+    if (ev.key === '/' && document.getElementById('screen-lobby')?.classList.contains('active')) {
+      const searchInput = document.getElementById('input-deck-search');
+      if (searchInput) {
+        ev.preventDefault();
+        searchInput.focus();
+        searchInput.select();
+      }
+      return;
+    }
+
+    if ((ev.key === 'p' || ev.key === 'P') && document.getElementById('screen-duel')?.classList.contains('active')) {
+      const chainBar = document.getElementById('chain-prompt-bar');
+      if (chainBar && !chainBar.classList.contains('hidden')) {
+        ev.preventDefault();
+        document.getElementById('btn-chain-pass')?.click();
       }
     }
   });
