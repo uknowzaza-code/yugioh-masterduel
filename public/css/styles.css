@@ -3588,7 +3588,7 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   }
 
   .battlefield-area {
-    --slot-h: clamp(46px, min(calc((100dvh - 308px) / 5.3), calc((100vw - 580px) / 5 * 1.4583)), 90px);
+    --slot-h: clamp(46px, min(calc((100dvh - 334px) / 5.3), calc((100vw - 580px) / 5 * 1.4583)), 88px);
     --slot-w: calc(var(--slot-h) * 59 / 86);
   }
 
@@ -3598,11 +3598,11 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   }
 
   .player-bottom-dock {
-    height: 86px;
-    min-height: 86px;
-    padding: 6px 12px 8px;
+    height: 112px;
+    min-height: 112px;
+    padding: 6px 12px;
     overflow: visible;
-    align-items: flex-end;
+    align-items: center;
   }
 
   .player-bottom-dock:has(.self-hand-container:hover),
@@ -3616,21 +3616,21 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
     max-width: calc(100% - 150px);
     margin: 0 auto;
     overflow: visible;
-    align-items: flex-end;
+    align-items: center;
     gap: 0;
-    padding: 0 6px 2px;
+    padding: 2px 6px;
     transform-origin: bottom center;
-    transform: translate3d(0, 6px, 0) scale(0.82);
+    transform: none;
     transition: transform var(--dur) var(--ease-out);
   }
 
   .self-hand-container .hand-card-item {
-    --hand-card-w: clamp(68px, 5.8vw, 86px);
+    --hand-card-w: clamp(56px, 4.4vw, 66px);
     width: var(--hand-card-w);
     min-width: var(--hand-card-w);
     height: calc(var(--hand-card-w) * 1.4583);
     transform-origin: 50% 100%;
-    transform: translate3d(0, var(--fan-y, 0px), 0) rotate(var(--fan-angle, 0deg));
+    transform: translate3d(0, 0, 0) rotate(calc(var(--fan-angle, 0deg) * 0.45));
     transition: transform var(--dur) var(--ease-out), margin-left 180ms var(--ease-out), border-color var(--dur-fast) var(--ease-out);
   }
 
@@ -3638,7 +3638,7 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
     margin-left: var(--hand-overlap-collapsed, 6px);
   }
 
-  /* 7-20+ card hands on Desktop: zero card overlap, clean horizontal scroll tray with vertical hover buffer */
+  /* 7-20+ card hands on Desktop: zero card overlap, clean horizontal scroll tray inside dock borders */
   .self-hand-container[data-hand-scroll="1"] {
     flex: 1 1 auto;
     width: 100%;
@@ -3649,24 +3649,24 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--border-gold) transparent;
-    padding: 20px 10px 6px;
-    margin: -20px 0 0;
+    padding: 4px 10px;
+    margin: 0;
     transform: none !important;
   }
 
   .self-hand-container[data-hand-scroll="1"] .hand-card-item {
-    --hand-card-w: clamp(62px, 5.2vw, 76px);
+    --hand-card-w: clamp(52px, 4vw, 60px);
     flex-shrink: 0;
     transform: none;
   }
 
   .self-hand-container[data-hand-scroll="1"] .hand-card-item:hover {
-    transform: translateY(-10px) scale(1.05);
+    transform: translateY(-4px) scale(1.04);
   }
 
   .player-bottom-dock.hand-suppressed .self-hand-container,
   body.is-zone-picking .player-bottom-dock .self-hand-container {
-    transform: translate3d(0, 8px, 0) scale(0.75) !important;
+    transform: scale(0.92) !important;
   }
 
   body.is-zone-picking .player-bottom-dock {
@@ -3687,7 +3687,7 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   }
 
   .battlefield-area {
-    --slot-h: clamp(44px, min(calc((100dvh - 286px) / 5.35), calc((100vw - 580px) / 5 * 1.4583)), 80px);
+    --slot-h: clamp(44px, min(calc((100dvh - 306px) / 5.35), calc((100vw - 580px) / 5 * 1.4583)), 78px);
     --slot-w: calc(var(--slot-h) * 59 / 86);
     gap: 5px;
   }
@@ -3701,38 +3701,43 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   }
 
   .player-bottom-dock {
-    height: 80px;
-    min-height: 80px;
+    height: 100px;
+    min-height: 100px;
+    padding: 5px 12px;
   }
 
   .self-hand-container .hand-card-item {
-    --hand-card-w: clamp(58px, 5.4vw, 78px);
+    --hand-card-w: clamp(50px, 4vw, 58px);
+  }
+
+  .self-hand-container[data-hand-scroll="1"] .hand-card-item {
+    --hand-card-w: clamp(48px, 3.8vw, 54px);
   }
 }
 
 @media (min-width: 1024px) and (min-height: 541px) and (max-height: 775px) {
   .battlefield-area {
-    --slot-h: clamp(40px, min(calc((100dvh - 256px) / 5.35), calc((100vw - 580px) / 5 * 1.4583)), 66px);
+    --slot-h: clamp(40px, min(calc((100dvh - 274px) / 5.35), calc((100vw - 580px) / 5 * 1.4583)), 64px);
     --slot-w: calc(var(--slot-h) * 59 / 86);
     gap: 4px;
   }
 
   .player-bottom-dock {
-    height: 70px;
-    min-height: 70px;
+    height: 88px;
+    min-height: 88px;
+    padding: 4px 10px;
   }
 
   .self-hand-container .hand-card-item {
-    --hand-card-w: clamp(50px, 4.8vw, 66px);
+    --hand-card-w: clamp(44px, 3.6vw, 50px);
+  }
+
+  .self-hand-container[data-hand-scroll="1"] .hand-card-item {
+    --hand-card-w: clamp(42px, 3.4vw, 48px);
   }
 }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .player-bottom-dock:not(.hand-suppressed) .self-hand-container:hover,
-  .player-bottom-dock:not(.hand-suppressed) .self-hand-container:focus-within {
-    transform: translate3d(0, -14px, 0) scale(1.04);
-  }
-
   .player-bottom-dock:not(.hand-suppressed) .self-hand-container:hover .hand-card-item,
   .player-bottom-dock:not(.hand-suppressed) .self-hand-container:focus-within .hand-card-item {
     transform: translateY(0) rotate(0deg);
@@ -3740,11 +3745,11 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
 
   .player-bottom-dock:not(.hand-suppressed) .self-hand-container:hover .hand-card-item + .hand-card-item,
   .player-bottom-dock:not(.hand-suppressed) .self-hand-container:focus-within .hand-card-item + .hand-card-item {
-    margin-left: var(--hand-overlap-expanded, 6px);
+    margin-left: var(--hand-overlap-expanded, 8px);
   }
 
-  .player-bottom-dock:not(.hand-suppressed) .self-hand-container:hover .hand-card-item:hover {
-    transform: translateY(-14px) scale(1.08) rotate(0deg);
+  .player-bottom-dock:not(.hand-suppressed) .self-hand-container:not([data-hand-scroll="1"]):hover .hand-card-item:hover {
+    transform: translateY(-10px) scale(1.12) rotate(0deg);
     z-index: var(--z-hand-hover);
     box-shadow: var(--shadow-md);
   }
