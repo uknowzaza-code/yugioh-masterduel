@@ -6,7 +6,12 @@
  */
 
 import { MONSTER_FRAMES, POSITIONS } from '/src/constants/gameConstants.js';
+import { isBossMonster, resolveCardAnimationProfile } from '/src/constants/vfxClassifier.js';
 import { getCardArtUrl, getCardFrameClass } from '/js/cardArt.js';
+import { vfx3d } from '/js/vfx3dCanvas.js';
+import { sfx } from '/js/audioEngine.js';
+
+export { isBossMonster, resolveCardAnimationProfile };
 
 const MAX_ACTIVE_VFX_NODES = 28;
 let vfxEpoch = 0;
@@ -81,6 +86,7 @@ export function clearDuelVfxLayer() {
     clearTimeout(id);
   }
   activeVfxTimers.clear();
+  vfx3d.clearVfx3d();
   if (typeof document === 'undefined') return;
   const layer = document.getElementById('duel-vfx-layer');
   if (!layer) return;
@@ -433,364 +439,192 @@ function animateElementFlight(el, fromRect, toRect, options = {}) {
   });
 }
 
-function spawnCallout(rect, label, color, delay = 0, frameBudget = null) {
-  if (!isValidRect(rect) || !label || prefersReducedMotion()) return;
-  if (frameBudget) {
-    if (frameBudget.calloutsShown >= 3) return;
-    const bucketKey = `${Math.round((rect.left + rect.width / 2) / 48)}:${Math.round((rect.top + rect.height / 2) / 48)}`;
-    if (frameBudget.calloutZones.has(bucketKey)) return;
-    frameBudget.calloutZones.add(bucketKey);
-    frameBudget.calloutsShown++;
-  }
+function rectCenter(r) {
+  if (!isValidRect(r)) return null;
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+function rectsToPoints(rects) {
+  if (!Array.isArray(rects)) return [];
+  return rects.map(rectCenter).filter(Boolean);
+}
+
+function triggerPlaymatMicroShake(isHeavy = false) {
+  if (prefersReducedMotion() || typeof document === 'undefined') return;
+  const playmat = document.querySelector('.playmat-container');
+  if (!playmat) return;
+  const amp = isHeavy ? 4 : 2.2;
+  playmat.animate(
+    [
+      { translate: '0px 0px' },
+      { translate: `${-amp}px ${amp * 0.6}px`, offset: 0.2 },
+      { translate: `${amp}px ${-amp * 0.5}px`, offset: 0.45 },
+      { translate: `${-amp * 0.5}px ${amp * 0.3}px`, offset: 0.72 },
+      { translate: '0px 0px' }
+    ],
+    { duration: isHeavy ? 200 : 140, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+  );
+}
+
+function animateCardSlam(cardEl, delay = 0, frameBudget = null, isHeavy = false) {
+  if (!cardEl || prefersReducedMotion()) return;
+  if (frameBudget?.animatedEls?.has(cardEl)) return;
+  frameBudget?.animatedEls?.add(cardEl);
+  cardEl.animate(
+    [
+      { translate: `0px ${isHeavy ? -22 : -14}px`, scale: isHeavy ? '1.22' : '1.14', opacity: 0.25 },
+      { translate: '0px 2px', scale: '0.97', opacity: 1, offset: 0.72 },
+      { translate: '0px 0px', scale: '1', opacity: 1 }
+    ],
+    { duration: isHeavy ? 250 : 210, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }
+  );
+}
+
+let lastBossCutInAt = 0;
+
+function spawnBossCutIn(cardMeta, summonLabel, accentColor, delay = 0) {
+  if (!cardMeta || !isBossMonster(cardMeta) || prefersReducedMotion() || typeof document === 'undefined') return;
+  const now = performance.now();
+  if (now - lastBossCutInAt < 900) return;
+  lastBossCutInAt = now;
+
+  const atkVal = cardMeta.atk !== undefined && cardMeta.atk !== null ? cardMeta.atk : '?';
+  const defPart = cardMeta.frame === 'LINK'
+    ? ` / LINK-${cardMeta.linkRating || '?'}`
+    : (cardMeta.def !== undefined && cardMeta.def !== null ? ` / DEF ${cardMeta.def}` : '');
+  const artUrl = getCardArtUrl(cardMeta);
+  const name = cardMeta.name || cardMeta.nameEn || 'Boss Monster';
   const el = document.createElement('div');
-  el.className = 'vfx-action-callout';
-  el.textContent = label;
-  const vw = typeof window !== 'undefined' ? (window.innerWidth || 1920) : 1920;
-  const clampedX = Math.max(64, Math.min(vw - 64, rect.left + rect.width / 2));
-  el.style.left = `${clampedX}px`;
-  el.style.top = `${Math.max(18, rect.top - 8)}px`;
-  el.style.setProperty('--vfx-color', color || '#facc15');
+  el.className = 'vfx-boss-cutin';
+  el.style.setProperty('--cutin-accent', accentColor || '#f5c542');
+  el.innerHTML = `
+    <div class="vfx-boss-cutin-band">
+      <div class="vfx-boss-cutin-art"${artUrl ? ` style="background-image:url('${artUrl}')"` : ''}></div>
+      <div class="vfx-boss-cutin-meta">
+        <span class="vfx-boss-cutin-tag">${summonLabel}</span>
+        <strong class="vfx-boss-cutin-name"></strong>
+        <span class="vfx-boss-cutin-stats">ATK ${atkVal}${defPart}</span>
+      </div>
+    </div>
+  `;
+  const nameEl = el.querySelector('.vfx-boss-cutin-name');
+  if (nameEl) nameEl.textContent = name;
   getVfxLayer().appendChild(el);
+
   const anim = el.animate(
     [
-      { transform: 'translate(-50%, 8px) scale(0.86)', opacity: 0 },
-      { transform: 'translate(-50%, -4px) scale(1.04)', opacity: 1, offset: 0.24 },
-      { transform: 'translate(-50%, -18px) scale(1)', opacity: 0 }
+      { transform: 'translate3d(-14%, -50%, 0) skewX(-8deg) scale(0.94)', opacity: 0 },
+      { transform: 'translate3d(0%, -50%, 0) skewX(-8deg) scale(1)', opacity: 1, offset: 0.16 },
+      { transform: 'translate3d(0%, -50%, 0) skewX(-8deg) scale(1)', opacity: 1, offset: 0.78 },
+      { transform: 'translate3d(12%, -50%, 0) skewX(-8deg) scale(1.03)', opacity: 0 }
     ],
-    { duration: 760, delay, easing: 'ease-out', fill: 'both' }
+    { duration: 820, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
   );
-  attachVfxElement(el, anim, 760 + delay);
+  attachVfxElement(el, anim, 820 + delay);
+}
+
+function spawnCallout() {
+  // Intentionally disabled: noisy generic floating text callouts replaced by crisp 3D summon VFX & Boss Cut-Ins.
 }
 
 function spawnPlacementRipple(rect, isSet = false, delay = 0) {
-  if (!isValidRect(rect) || prefersReducedMotion()) return;
-  const el = document.createElement('div');
-  el.className = isSet ? 'vfx-set-lock' : 'vfx-place-ripple';
-  el.style.left = `${rect.left + rect.width / 2}px`;
-  el.style.top = `${rect.top + rect.height / 2}px`;
-  el.style.width = `${Math.max(58, rect.width + 8)}px`;
-  el.style.height = `${Math.max(82, rect.height + 8)}px`;
-  getVfxLayer().appendChild(el);
-
-  const anim = el.animate(
-    isSet
-      ? [
-          { transform: 'translate(-50%, -50%) scale(1.3)', opacity: 0 },
-          { transform: 'translate(-50%, -50%) scale(1.02)', opacity: 0.92, offset: 0.35 },
-          { transform: 'translate(-50%, -50%) scale(1.16)', opacity: 0 }
-        ]
-      : [
-          { transform: 'translate(-50%, -50%) scale(0.88)', opacity: 0.95 },
-          { transform: 'translate(-50%, -50%) scale(1.24)', opacity: 0 }
-        ],
-    { duration: 380, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(el, anim, 380 + delay);
+  const c = rectCenter(rect);
+  if (!c) return;
+  scheduleVfxTimer(() => {
+    vfx3d.playSummonSlam3d(c.x, c.y, isSet ? '#94a3b8' : '#38bdf8');
+    if (isSet) sfx.playCardSet(rect);
+  }, delay);
 }
 
-function spawnMaterialOrbs(originRects, targetRect, color, glow, delay = 0) {
-  if (!isValidRect(targetRect) || !originRects?.length || prefersReducedMotion()) return;
-  const toCx = targetRect.left + targetRect.width / 2;
-  const toCy = targetRect.top + targetRect.height / 2;
-
-  originRects.filter(isValidRect).slice(0, 4).forEach((fromRect, idx) => {
-    const fromCx = fromRect.left + fromRect.width / 2;
-    const fromCy = fromRect.top + fromRect.height / 2;
-    const dx = toCx - fromCx;
-    const dy = toCy - fromCy;
-
-    const orb = document.createElement('div');
-    orb.className = 'vfx-material-orb';
-    orb.style.left = `${fromCx}px`;
-    orb.style.top = `${fromCy}px`;
-    orb.style.setProperty('--vfx-color', color);
-    orb.style.setProperty('--vfx-glow', glow);
-    getVfxLayer().appendChild(orb);
-
-    const curveOffset = (idx % 2 === 0 ? 1 : -1) * 26;
-    const orbDelay = delay + idx * 30;
-    const anim = orb.animate(
-      [
-        { transform: 'translate(-50%, -50%) scale(0.65)', opacity: 0 },
-        { transform: `translate(calc(-50% + ${dx * 0.45}px), calc(-50% + ${dy * 0.45 + curveOffset}px)) scale(1.35)`, opacity: 1, offset: 0.42 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.25)`, opacity: 0 }
-      ],
-      { duration: 380, delay: orbDelay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
-    );
-    attachVfxElement(orb, anim, 380 + orbDelay);
-  });
+function spawnMaterialOrbs(originRects, targetRect, color, _glow, delay = 0) {
+  const c = rectCenter(targetRect);
+  if (!c || !originRects?.length) return;
+  const pts = rectsToPoints(originRects);
+  scheduleVfxTimer(() => {
+    vfx3d.playPendulum3d(pts, c.x, c.y);
+  }, delay);
 }
 
-function spawnFusionSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null) {
-  if (!isValidRect(rect)) return;
-  spawnCallout(rect, 'FUSION SUMMON', '#c084fc', delay + 80, frameBudget);
-  if (prefersReducedMotion()) return;
-
-  spawnMaterialOrbs(materialRects, rect, '#e879f9', 'rgba(232, 121, 249, 0.85)', delay);
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-
-  const vortex = document.createElement('div');
-  vortex.className = 'vfx-fusion-vortex';
-  vortex.style.left = `${cx}px`;
-  vortex.style.top = `${cy}px`;
-  vortex.innerHTML = `
-    <svg viewBox="0 0 120 120" width="124" height="124" aria-hidden="true">
-      <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(192,132,252,0.85)" stroke-width="3" stroke-dasharray="20 8"/>
-      <circle cx="60" cy="60" r="34" fill="none" stroke="rgba(244,114,182,0.9)" stroke-width="3.5" stroke-dasharray="14 6"/>
-      <path d="M60,18 A42,42 0 0,1 102,60 A26,26 0 0,1 60,86 A16,16 0 0,1 44,60" fill="none" stroke="#f0abfc" stroke-width="3" stroke-linecap="round"/>
-    </svg>
-  `;
-  getVfxLayer().appendChild(vortex);
-
-  const anim = vortex.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(0.3) rotate(0deg)', opacity: 0 },
-      { transform: 'translate(-50%, -50%) scale(1.05) rotate(190deg)', opacity: 0.96, offset: 0.45 },
-      { transform: 'translate(-50%, -50%) scale(1.5) rotate(360deg)', opacity: 0 }
-    ],
-    { duration: 640, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(vortex, anim, 640 + delay);
-
-  if (cardEl && (!frameBudget || !frameBudget.animatedEls.has(cardEl))) {
-    frameBudget?.animatedEls.add(cardEl);
-    cardEl.animate(
-      [
-        { scale: '0.35', rotate: isDefCardEl(cardEl) ? '0deg' : '-14deg', opacity: 0.25 },
-        { scale: '1.14', rotate: isDefCardEl(cardEl) ? '0deg' : '2deg', opacity: 1, offset: 0.65 },
-        { scale: '1', rotate: '0deg', opacity: 1 }
-      ],
-      { duration: 440, delay: delay + 100, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
-    );
-  }
+function spawnFusionSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
+  const c = rectCenter(rect);
+  if (!c) return;
+  const isBoss = isBossMonster(cardMeta);
+  const pts = rectsToPoints(materialRects);
+  scheduleVfxTimer(() => {
+    vfx3d.playFusion3d(c.x, c.y, pts);
+    sfx.playSummon('FUSION', rect, isBoss);
+    if (isBoss) triggerPlaymatMicroShake(false);
+  }, delay);
+  animateCardSlam(cardEl, delay + 90, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'FUSION SUMMON', '#e879f9', delay + 40);
 }
 
-function spawnSynchroSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null) {
-  if (!isValidRect(rect)) return;
-  spawnCallout(rect, 'SYNCHRO SUMMON', '#86efac', delay + 90, frameBudget);
-  if (prefersReducedMotion()) return;
-
-  spawnMaterialOrbs(materialRects, rect, '#4ade80', 'rgba(74, 222, 128, 0.88)', delay);
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-
-  const pillar = document.createElement('div');
-  pillar.className = 'vfx-synchro-pillar';
-  pillar.style.left = `${cx}px`;
-  pillar.style.top = `${cy}px`;
-  getVfxLayer().appendChild(pillar);
-  const pillarAnim = pillar.animate(
-    [
-      { transform: 'translate(-50%, -50%) scaleY(0.15) scaleX(0.6)', opacity: 0 },
-      { transform: 'translate(-50%, -50%) scaleY(1) scaleX(1.05)', opacity: 0.95, offset: 0.35 },
-      { transform: 'translate(-50%, -50%) scaleY(1.2) scaleX(1.4)', opacity: 0 }
-    ],
-    { duration: 580, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(pillar, pillarAnim, 580 + delay);
-
-  [0, 1, 2].forEach((idx) => {
-    const ring = document.createElement('div');
-    ring.className = 'vfx-synchro-ring';
-    ring.style.left = `${cx}px`;
-    ring.style.top = `${cy - 18 + idx * 18}px`;
-    getVfxLayer().appendChild(ring);
-    const rDelay = delay + idx * 50;
-    const rAnim = ring.animate(
-      [
-        { transform: 'translate(-50%, -50%) scale(0.35)', opacity: 0 },
-        { transform: 'translate(-50%, -50%) scale(1.1)', opacity: 1, offset: 0.4 },
-        { transform: 'translate(-50%, -50%) scale(1.45)', opacity: 0 }
-      ],
-      { duration: 500, delay: rDelay, easing: 'ease-out', fill: 'both' }
-    );
-    attachVfxElement(ring, rAnim, 500 + rDelay);
-  });
-
-  if (cardEl && (!frameBudget || !frameBudget.animatedEls.has(cardEl))) {
-    frameBudget?.animatedEls.add(cardEl);
-    cardEl.animate(
-      [
-        { translate: '0px -34px', scale: '0.78', opacity: 0.15 },
-        { translate: '0px 3px', scale: '1.12', opacity: 1, offset: 0.7 },
-        { translate: '0px 0px', scale: '1', opacity: 1 }
-      ],
-      { duration: 400, delay: delay + 120, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
-    );
-  }
+function spawnSynchroSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
+  const c = rectCenter(rect);
+  if (!c) return;
+  const isBoss = isBossMonster(cardMeta);
+  const pts = rectsToPoints(materialRects);
+  scheduleVfxTimer(() => {
+    vfx3d.playSynchro3d(c.x, c.y, pts);
+    sfx.playSummon('SYNCHRO', rect, isBoss);
+    if (isBoss) triggerPlaymatMicroShake(false);
+  }, delay);
+  animateCardSlam(cardEl, delay + 95, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'SYNCHRO SUMMON', '#4ade80', delay + 40);
 }
 
-function spawnXyzSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null) {
-  if (!isValidRect(rect)) return;
-  spawnCallout(rect, 'XYZ SUMMON', '#fbbf24', delay + 90, frameBudget);
-  if (prefersReducedMotion()) return;
-
-  spawnMaterialOrbs(materialRects, rect, '#fbbf24', 'rgba(251, 191, 36, 0.9)', delay);
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-
-  const galaxy = document.createElement('div');
-  galaxy.className = 'vfx-xyz-vortex';
-  galaxy.style.left = `${cx}px`;
-  galaxy.style.top = `${cy}px`;
-  galaxy.innerHTML = `
-    <svg viewBox="0 0 120 120" width="132" height="132" aria-hidden="true">
-      <circle cx="60" cy="60" r="46" fill="rgba(15,23,42,0.55)" stroke="#fbbf24" stroke-width="2.8" stroke-dasharray="10 6"/>
-      <polygon points="60,8 68,52 112,60 68,68 60,112 52,68 8,60 52,52" fill="rgba(251,191,36,0.35)" stroke="#fef08a" stroke-width="2"/>
-      <circle cx="60" cy="60" r="14" fill="#020617" stroke="#f59e0b" stroke-width="3"/>
-    </svg>
-  `;
-  getVfxLayer().appendChild(galaxy);
-
-  const anim = galaxy.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(1.25) rotate(0deg)', opacity: 0.2 },
-      { transform: 'translate(-50%, -50%) scale(0.45) rotate(-140deg)', opacity: 1, offset: 0.42 },
-      { transform: 'translate(-50%, -50%) scale(1.55) rotate(-240deg)', opacity: 0 }
-    ],
-    { duration: 620, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(galaxy, anim, 620 + delay);
-
-  if (cardEl && (!frameBudget || !frameBudget.animatedEls.has(cardEl))) {
-    frameBudget?.animatedEls.add(cardEl);
-    cardEl.animate(
-      [
-        { scale: '0.32', opacity: 0.15 },
-        { scale: '1.16', opacity: 1, offset: 0.68 },
-        { scale: '1', opacity: 1 }
-      ],
-      { duration: 420, delay: delay + 120, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
-    );
-  }
+function spawnXyzSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
+  const c = rectCenter(rect);
+  if (!c) return;
+  const isBoss = isBossMonster(cardMeta);
+  const pts = rectsToPoints(materialRects);
+  scheduleVfxTimer(() => {
+    vfx3d.playXyz3d(c.x, c.y, pts);
+    sfx.playSummon('XYZ', rect, isBoss);
+    if (isBoss) triggerPlaymatMicroShake(false);
+  }, delay);
+  animateCardSlam(cardEl, delay + 100, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'XYZ SUMMON', '#fbbf24', delay + 40);
 }
 
-function spawnLinkSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null) {
-  if (!isValidRect(rect)) return;
-  spawnCallout(rect, 'LINK SUMMON', '#38bdf8', delay + 80, frameBudget);
-  if (prefersReducedMotion()) return;
-
-  spawnMaterialOrbs(materialRects, rect, '#38bdf8', 'rgba(56, 189, 248, 0.9)', delay);
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-
-  const circuit = document.createElement('div');
-  circuit.className = 'vfx-link-circuit';
-  circuit.style.left = `${cx}px`;
-  circuit.style.top = `${cy}px`;
-  circuit.innerHTML = `
-    <svg viewBox="0 0 120 120" width="128" height="128" aria-hidden="true">
-      <polygon points="60,10 103,35 103,85 60,110 17,85 17,35" fill="rgba(14,165,233,0.14)" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round"/>
-      <polygon points="60,24 91,42 91,78 60,96 29,78 29,42" fill="none" stroke="#93c5fd" stroke-width="2" stroke-dasharray="14 6"/>
-      <polygon points="60,3 65,13 55,13" fill="#facc15"/>
-      <polygon points="60,117 65,107 55,107" fill="#facc15"/>
-      <polygon points="3,60 13,55 13,65" fill="#38bdf8"/>
-      <polygon points="117,60 107,55 107,65" fill="#38bdf8"/>
-    </svg>
-  `;
-  getVfxLayer().appendChild(circuit);
-
-  const anim = circuit.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(0.42) rotate(-25deg)', opacity: 0 },
-      { transform: 'translate(-50%, -50%) scale(1.06) rotate(0deg)', opacity: 1, offset: 0.42 },
-      { transform: 'translate(-50%, -50%) scale(1.38) rotate(12deg)', opacity: 0 }
-    ],
-    { duration: 560, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(circuit, anim, 560 + delay);
-
-  if (cardEl && (!frameBudget || !frameBudget.animatedEls.has(cardEl))) {
-    frameBudget?.animatedEls.add(cardEl);
-    cardEl.animate(
-      [
-        { clipPath: 'inset(0 0 100% 0)', scale: '1.08', opacity: 0.4 },
-        { clipPath: 'inset(0 0 0% 0)', scale: '1', opacity: 1 }
-      ],
-      { duration: 340, delay: delay + 80, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
-    );
-  }
+function spawnLinkSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
+  const c = rectCenter(rect);
+  if (!c) return;
+  const isBoss = isBossMonster(cardMeta);
+  const pts = rectsToPoints(materialRects);
+  scheduleVfxTimer(() => {
+    vfx3d.playLink3d(c.x, c.y, pts);
+    sfx.playSummon('LINK', rect, isBoss);
+    if (isBoss) triggerPlaymatMicroShake(false);
+  }, delay);
+  animateCardSlam(cardEl, delay + 80, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'LINK SUMMON', '#38bdf8', delay + 40);
 }
 
-function spawnRitualSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null) {
-  if (!isValidRect(rect)) return;
-  spawnCallout(rect, 'RITUAL SUMMON', '#60a5fa', delay + 80, frameBudget);
-  if (prefersReducedMotion()) return;
-
-  spawnMaterialOrbs(materialRects, rect, '#60a5fa', 'rgba(96, 165, 250, 0.88)', delay);
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-
-  const altar = document.createElement('div');
-  altar.className = 'vfx-ritual-altar';
-  altar.style.left = `${cx}px`;
-  altar.style.top = `${cy}px`;
-  altar.innerHTML = `
-    <svg viewBox="0 0 120 120" width="126" height="126" aria-hidden="true">
-      <circle cx="60" cy="60" r="50" fill="rgba(37,99,235,0.16)" stroke="#60a5fa" stroke-width="2.5" stroke-dasharray="8 6"/>
-      <polygon points="60,14 100,84 20,84" fill="none" stroke="#93c5fd" stroke-width="2.2"/>
-      <polygon points="60,106 100,36 20,36" fill="none" stroke="#38bdf8" stroke-width="2.2"/>
-    </svg>
-  `;
-  getVfxLayer().appendChild(altar);
-
-  const anim = altar.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(0.4) rotate(0deg)', opacity: 0 },
-      { transform: 'translate(-50%, -50%) scale(1.08) rotate(90deg)', opacity: 1, offset: 0.45 },
-      { transform: 'translate(-50%, -50%) scale(1.42) rotate(180deg)', opacity: 0 }
-    ],
-    { duration: 600, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(altar, anim, 600 + delay);
-
-  if (cardEl && (!frameBudget || !frameBudget.animatedEls.has(cardEl))) {
-    frameBudget?.animatedEls.add(cardEl);
-    cardEl.animate(
-      [
-        { translate: '0px -28px', scale: '0.82', opacity: 0.25 },
-        { translate: '0px 0px', scale: '1.1', opacity: 1, offset: 0.65 },
-        { translate: '0px 0px', scale: '1', opacity: 1 }
-      ],
-      { duration: 400, delay: delay + 100, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
-    );
-  }
+function spawnRitualSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
+  const c = rectCenter(rect);
+  if (!c) return;
+  const isBoss = isBossMonster(cardMeta);
+  const pts = rectsToPoints(materialRects);
+  scheduleVfxTimer(() => {
+    vfx3d.playRitual3d(c.x, c.y, pts);
+    sfx.playSummon('RITUAL', rect, isBoss);
+    if (isBoss) triggerPlaymatMicroShake(false);
+  }, delay);
+  animateCardSlam(cardEl, delay + 95, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'RITUAL SUMMON', '#60a5fa', delay + 40);
 }
 
 function spawnPendulumBeamVfx(targetRect, controller, myIdx, delay = 0) {
-  if (!isValidRect(targetRect) || prefersReducedMotion()) return;
+  const c = rectCenter(targetRect);
+  if (!c) return;
   const leftScaleEl = resolveZoneSlotEl(controller, 'STZ', 0, myIdx);
   const rightScaleEl = resolveZoneSlotEl(controller, 'STZ', 4, myIdx);
-
-  [leftScaleEl, rightScaleEl].forEach((scaleEl) => {
-    const sr = getRectIfVisible(scaleEl);
-    if (!sr) return;
-    const x1 = sr.left + sr.width / 2;
-    const y1 = sr.top + sr.height / 2;
-    const x2 = targetRect.left + targetRect.width / 2;
-    const y2 = targetRect.top + targetRect.height / 2;
-    const dist = Math.hypot(x2 - x1, y2 - y1);
-    const angle = Math.atan2(y2 - y1, x2 - x1) * (180 / Math.PI);
-
-    const beam = document.createElement('div');
-    beam.className = 'vfx-pendulum-beam';
-    beam.style.left = `${x1}px`;
-    beam.style.top = `${y1}px`;
-    beam.style.width = `${Math.max(24, dist)}px`;
-    beam.style.transformOrigin = '0 50%';
-    getVfxLayer().appendChild(beam);
-
-    const anim = beam.animate(
-      [
-        { transform: `rotate(${angle}deg) scaleX(0)`, opacity: 0 },
-        { transform: `rotate(${angle}deg) scaleX(1)`, opacity: 0.95, offset: 0.45 },
-        { transform: `rotate(${angle}deg) scaleX(1)`, opacity: 0 }
-      ],
-      { duration: 460, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
-    );
-    attachVfxElement(beam, anim, 460 + delay);
-  });
+  const pts = [getRectIfVisible(leftScaleEl), getRectIfVisible(rightScaleEl)].map(rectCenter).filter(Boolean);
+  scheduleVfxTimer(() => {
+    vfx3d.playPendulum3d(pts, c.x, c.y);
+    sfx.playSummon('PENDULUM', targetRect, false);
+  }, delay);
 }
 
 function spawnSpellActivationVfx(rect, cardMeta, cardEl, destPileRect, delay = 0, frameBudget = null) {
@@ -1143,34 +977,18 @@ function spawnCardSendGhost(cardInfo, prevRect, targetRect, cardDef, delay = 0, 
   attachVfxElement(ghost, anim, 340 + delay);
 }
 
-function spawnBattleSlashVfx(targetRect, isDirect = false) {
-  if (!isValidRect(targetRect) || prefersReducedMotion()) return;
-  const slash = document.createElement('div');
-  slash.className = `vfx-battle-slash ${isDirect ? 'direct-hit' : ''}`;
-  slash.style.left = `${targetRect.left + targetRect.width / 2}px`;
-  slash.style.top = `${targetRect.top + targetRect.height / 2}px`;
-  slash.innerHTML = `
-    <svg viewBox="0 0 120 120" width="110" height="110" aria-hidden="true">
-      <line x1="16" y1="104" x2="104" y2="16" stroke="#fde047" stroke-width="8" stroke-linecap="round" />
-      <line x1="22" y1="98" x2="98" y2="22" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round" />
-      <circle cx="60" cy="60" r="24" fill="none" stroke="rgba(250, 204, 21, 0.7)" stroke-width="3" />
-    </svg>
-  `;
-  getVfxLayer().appendChild(slash);
-
-  const anim = slash.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(0.4) rotate(-18deg)', opacity: 0 },
-      { transform: 'translate(-50%, -50%) scale(1.18) rotate(4deg)', opacity: 1, offset: 0.32 },
-      { transform: 'translate(-50%, -50%) scale(1.42) rotate(8deg)', opacity: 0 }
-    ],
-    { duration: 400, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
-  );
-  attachVfxElement(slash, anim, 400);
+function spawnBattleSlashVfx(targetRect, isDirect = false, damageAmount = 0) {
+  const c = rectCenter(targetRect);
+  if (!c) return;
+  const isHeavy = isDirect || Number(damageAmount) >= 2000;
+  vfx3d.playBattleSlash3d(c.x, c.y, isDirect, isHeavy);
+  sfx.playAttack(isHeavy, targetRect);
+  if (isHeavy) triggerPlaymatMicroShake(true);
 }
 
 function spawnLpDeltaPopup(lpValueEl, delta) {
   if (!lpValueEl || delta === 0) return;
+  sfx.playLpDelta(delta);
   const rect = getRectIfVisible(lpValueEl);
   if (!rect) return;
 
@@ -1367,16 +1185,17 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
 
       if (ev.summonKind === 'FLIP') {
         spawnMonsterFlipVfx(toRect, cardEl, 'FLIP SUMMON!', delay, frameBudget);
+        scheduleVfxTimer(() => sfx.playCardFlip(toRect), delay);
       } else if (frame === MONSTER_FRAMES.FUSION) {
-        spawnFusionSummonVfx(toRect, cardEl, mats, delay, frameBudget);
+        spawnFusionSummonVfx(toRect, cardEl, mats, delay, frameBudget, ev.meta);
       } else if (frame === MONSTER_FRAMES.SYNCHRO) {
-        spawnSynchroSummonVfx(toRect, cardEl, mats, delay, frameBudget);
+        spawnSynchroSummonVfx(toRect, cardEl, mats, delay, frameBudget, ev.meta);
       } else if (frame === MONSTER_FRAMES.XYZ) {
-        spawnXyzSummonVfx(toRect, cardEl, mats, delay, frameBudget);
+        spawnXyzSummonVfx(toRect, cardEl, mats, delay, frameBudget, ev.meta);
       } else if (frame === MONSTER_FRAMES.LINK) {
-        spawnLinkSummonVfx(toRect, cardEl, mats, delay, frameBudget);
+        spawnLinkSummonVfx(toRect, cardEl, mats, delay, frameBudget, ev.meta);
       } else if (frame === 'RITUAL') {
-        spawnRitualSummonVfx(toRect, cardEl, mats, delay, frameBudget);
+        spawnRitualSummonVfx(toRect, cardEl, mats, delay, frameBudget, ev.meta);
       } else {
         // Check preceding MOVE origin to fly card smoothly from Hand/Deck/GY/Extra to zone
         let originRect = null;
@@ -1388,23 +1207,37 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
             break;
           }
         }
+        const isMainBoss = isBossMonster(ev.meta);
         if (originRect && cardEl && toRect && !frameBudget.animatedEls.has(cardEl)) {
           frameBudget.animatedEls.add(cardEl);
-          animateElementFlight(cardEl, originRect, toRect, { duration: 290, delay, startScale: 1.08, midScale: 1.14 });
+          animateElementFlight(cardEl, originRect, toRect, { duration: 250, delay, startScale: 1.06, midScale: 1.12 });
+        } else {
+          animateCardSlam(cardEl, delay, frameBudget, isMainBoss);
         }
         if (mats.length > 0 && ev.summonKind === 'NORMAL') {
           spawnMaterialOrbs(mats, toRect, '#facc15', 'rgba(250, 204, 21, 0.85)', delay);
-          spawnCallout(toRect, 'TRIBUTE SUMMON', '#facc15', delay + 60, frameBudget);
+          scheduleVfxTimer(() => sfx.playSummon('NORMAL', toRect, isMainBoss), delay);
         } else if (ev.summonKind === 'SPECIAL') {
           if (specialSummonCountThisBatch >= 2 || ev.meta?.isPendulum) {
             spawnPendulumBeamVfx(toRect, ev.controller, myIdx, delay);
-            spawnCallout(toRect, ev.meta?.isPendulum ? 'PENDULUM SUMMON' : 'SPECIAL SUMMON', '#2dd4bf', delay + 40, frameBudget);
+            if (isMainBoss) scheduleVfxTimer(() => sfx.playBossCutIn(), delay + 60);
           } else {
-            spawnSummonBurst(toRect, { ...ev.meta, zone: ev.zone }, delay, frameBudget);
+            scheduleVfxTimer(() => {
+              const c = rectCenter(toRect);
+              if (c) vfx3d.playSummonSlam3d(c.x, c.y, isMainBoss ? '#f5c542' : '#2dd4bf');
+              sfx.playSummon('SPECIAL', toRect, isMainBoss);
+            }, delay);
           }
         } else {
-          spawnPlacementRipple(toRect, false, delay);
-          spawnSummonBurst(toRect, { ...ev.meta, zone: ev.zone }, delay, frameBudget);
+          scheduleVfxTimer(() => {
+            const c = rectCenter(toRect);
+            if (c) vfx3d.playSummonSlam3d(c.x, c.y, isMainBoss ? '#f5c542' : '#38bdf8');
+            sfx.playSummon('NORMAL', toRect, isMainBoss);
+          }, delay);
+        }
+        if (isMainBoss) {
+          scheduleVfxTimer(() => triggerPlaymatMicroShake(false), delay);
+          spawnBossCutIn(ev.meta, ev.summonKind === 'SPECIAL' ? 'SPECIAL SUMMON' : 'BOSS SUMMON', '#f5c542', delay + 40);
         }
       }
       stepOrder++;
@@ -1667,10 +1500,17 @@ function playLegacyBoardDiffAnimations(prev, newState, myIdx) {
       if (originRect) {
         animateElementFlight(cardEl, originRect, toRect, { duration: 310, startScale: 1.15 });
       }
-      if (card.frame === MONSTER_FRAMES.FUSION) spawnFusionSummonVfx(toRect, cardEl, []);
-      else if (card.frame === MONSTER_FRAMES.SYNCHRO) spawnSynchroSummonVfx(toRect, cardEl, []);
-      else if (card.frame === MONSTER_FRAMES.XYZ) spawnXyzSummonVfx(toRect, cardEl, []);
-      else if (card.frame === MONSTER_FRAMES.LINK) spawnLinkSummonVfx(toRect, cardEl, []);
+      if (card.frame === MONSTER_FRAMES.FUSION) spawnFusionSummonVfx(toRect, cardEl, [], 0, null, card);
+      else if (card.frame === MONSTER_FRAMES.SYNCHRO) spawnSynchroSummonVfx(toRect, cardEl, [], 0, null, card);
+      else if (card.frame === MONSTER_FRAMES.XYZ) spawnXyzSummonVfx(toRect, cardEl, [], 0, null, card);
+      else if (card.frame === MONSTER_FRAMES.LINK) spawnLinkSummonVfx(toRect, cardEl, [], 0, null, card);
+      else if (card.frame === 'RITUAL') spawnRitualSummonVfx(toRect, cardEl, [], 0, null, card);
+      else if (isBossMonster(card)) {
+        const c = rectCenter(toRect);
+        if (c) vfx3d.playSummonSlam3d(c.x, c.y, '#f5c542');
+        sfx.playSummon('SPECIAL', toRect, true);
+        spawnBossCutIn(card, 'BOSS SUMMON', '#f5c542', 40);
+      }
       else if (card.kind === 'SPELL' && card.position !== POSITIONS.SET) spawnSpellActivationVfx(toRect, card, cardEl, null);
       else spawnSummonBurst(toRect, card);
     } else if (prevEntry.position !== card.position) {

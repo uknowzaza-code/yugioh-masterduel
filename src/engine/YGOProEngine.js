@@ -114,7 +114,9 @@ function toCompactVfxMeta(code) {
     isExtraDeck: Boolean(m.isExtraDeck),
     level: m.level,
     rank: m.rank,
-    linkRating: m.linkRating
+    linkRating: m.linkRating,
+    atk: m.atk,
+    def: m.def
   };
 }
 

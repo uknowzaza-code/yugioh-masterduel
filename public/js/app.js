@@ -78,61 +78,61 @@ import {
   refreshEffectChoiceModalLabels
 } from '/js/effectChoiceModal.js';
 import { mountLingeringHud } from '/js/lingeringHud.js';
+import { sfx } from '/js/audioEngine.js';
 
-// ==================== WEB AUDIO SYNTHESIZER (SFX) ====================
-class DuelSoundFX {
-  constructor() {
-    this.ctx = null;
+const DUEL_3D_VIEW_KEY = 'ygo_md_3d_view';
+
+function getSaved3dView() {
+  try {
+    const saved = localStorage.getItem(DUEL_3D_VIEW_KEY);
+    if (saved === '0' || saved === 'false') return false;
+  } catch {
+    // Ignore storage restriction
   }
+  return true; // 3D tabletop enabled by default on Desktop
+}
 
-  ensureCtx() {
-    if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      this.ctx = new AudioCtx();
-    }
-  }
-
-  playTone(freq = 440, duration = 0.12, type = 'sine', gainVal = 0.08) {
-    try {
-      this.ensureCtx();
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-      gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start();
-      osc.stop(this.ctx.currentTime + duration);
-    } catch {
-      // Ignore audio autoplay blocks
-    }
-  }
-
-  playSummon() {
-    this.playTone(523.25, 0.12, 'triangle', 0.1);
-    setTimeout(() => this.playTone(659.25, 0.15, 'triangle', 0.1), 80);
-    setTimeout(() => this.playTone(783.99, 0.22, 'triangle', 0.12), 160);
-  }
-
-  playChainAlert() {
-    this.playTone(880, 0.1, 'sawtooth', 0.08);
-    setTimeout(() => this.playTone(1174.66, 0.18, 'sawtooth', 0.09), 90);
-  }
-
-  playAttack() {
-    this.playTone(196, 0.16, 'sawtooth', 0.12);
-    setTimeout(() => this.playTone(130.81, 0.22, 'square', 0.12), 90);
-  }
-
-  playClick() {
-    this.playTone(620, 0.055, 'sine', 0.06);
+function apply3dViewClass(enabled) {
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.toggle('duel-3d-enabled', Boolean(enabled));
   }
 }
 
-const sfx = new DuelSoundFX();
+function syncAudioAnd3dButtons() {
+  const sfxOn = !sfx.isSfxMuted();
+  const bgmOn = !sfx.isBgmMuted();
+  const view3dOn = document.body.classList.contains('duel-3d-enabled');
+
+  const sfxBtn = document.getElementById('btn-toggle-sfx');
+  if (sfxBtn) {
+    sfxBtn.classList.toggle('is-active', sfxOn);
+    sfxBtn.setAttribute('aria-pressed', String(sfxOn));
+  }
+  const sfxLabel = document.getElementById('rail-sfx-label');
+  if (sfxLabel) sfxLabel.textContent = sfxOn ? 'SFX' : 'SFX Off';
+  const menuSfx = document.getElementById('menu-sfx-label');
+  if (menuSfx) menuSfx.textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF';
+
+  const bgmBtn = document.getElementById('btn-toggle-bgm');
+  if (bgmBtn) {
+    bgmBtn.classList.toggle('is-active', bgmOn);
+    bgmBtn.setAttribute('aria-pressed', String(bgmOn));
+  }
+  const bgmLabel = document.getElementById('rail-bgm-label');
+  if (bgmLabel) bgmLabel.textContent = bgmOn ? 'BGM' : 'BGM Off';
+  const menuBgm = document.getElementById('menu-bgm-label');
+  if (menuBgm) menuBgm.textContent = bgmOn ? 'BGM: ON' : 'BGM: OFF';
+
+  const btn3d = document.getElementById('btn-toggle-3d');
+  if (btn3d) {
+    btn3d.classList.toggle('is-active', view3dOn);
+    btn3d.setAttribute('aria-pressed', String(view3dOn));
+  }
+  const label3d = document.getElementById('rail-3d-label');
+  if (label3d) label3d.textContent = view3dOn ? '3D' : '2D';
+}
+
+apply3dViewClass(getSaved3dView());
 
 const AI_DIFFICULTY_STORAGE_KEY = 'ygo_md_ai_difficulty';
 
@@ -404,6 +404,12 @@ function switchScreen(screenId) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(screenId)?.classList.add('active');
   document.body.classList.toggle('is-duel-active', isDuel);
+  if (isDuel) {
+    sfx.startDuelBgm();
+    syncAudioAnd3dButtons();
+  } else {
+    sfx.stopDuelBgm();
+  }
 
   // Clean up mobile sheets/drawers and in-flight gestures across screen transitions
   document.getElementById('inspector-sidebar')?.classList.remove('is-mobile-open');
@@ -2051,11 +2057,7 @@ function dispatchDuelAction(actionPayload) {
     }
   }
 
-  if (actionPayload.type === 'NORMAL_SUMMON' || actionPayload.type === 'INHERENT_SPECIAL_SUMMON' || actionPayload.type === 'EXTRA_DECK_SUMMON') {
-    sfx.playSummon();
-  } else if (actionPayload.type === 'DECLARE_ATTACK') {
-    sfx.playAttack();
-  }
+  // Summon & Attack SFX are triggered spatially by cardAnimations.js from authoritative engine events (zero double-triggering).
 
   if (actionPayload?.type === 'SURRENDER') {
     cancelStateSyncPlayback();
@@ -2569,6 +2571,13 @@ function renderDuelScreen(renderOpts = {}) {
   };
   setTextIfChanged('self-name', me.name);
   setTextIfChanged('self-lp-value', me.lp);
+
+  // Drive adaptive duel BGM tension from LP pressure and active 2500+ ATK bosses
+  const minLp = Math.min(me.lp ?? 8000, opp.lp ?? 8000);
+  const lpTension = minLp <= 2000 ? 0.85 : minLp <= 4000 ? 0.5 : 0.15;
+  const hasBossOnField = [...(me.mmz || []), ...(opp.mmz || []), ...(state.emz || [])]
+    .some((c) => c && !c.isFaceDown && Number(c.atk) >= 2500);
+  sfx.setDuelTension(Math.min(1, lpTension + (hasBossOnField ? 0.25 : 0)));
   setTextIfChanged('self-deck-count', me.deck.length);
   setTextIfChanged('self-gy-count', me.gy.length);
   setTextIfChanged('self-banished-count', me.banished.length);
@@ -7290,6 +7299,55 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-mobile-quick-duel')?.addEventListener('click', () => {
     document.getElementById('btn-start-solo')?.click();
   });
+
+  // Audio (SFX / BGM) & 3D Tabletop View Toggles
+  syncAudioAnd3dButtons();
+  const handleToggleSfx = () => {
+    sfx.toggleSfxMute();
+    syncAudioAnd3dButtons();
+  };
+  const handleToggleBgm = () => {
+    sfx.toggleBgmMute();
+    syncAudioAnd3dButtons();
+  };
+  document.getElementById('btn-toggle-sfx')?.addEventListener('click', handleToggleSfx);
+  document.getElementById('btn-menu-sfx')?.addEventListener('click', handleToggleSfx);
+  document.getElementById('btn-toggle-bgm')?.addEventListener('click', handleToggleBgm);
+  document.getElementById('btn-menu-bgm')?.addEventListener('click', handleToggleBgm);
+  document.getElementById('btn-toggle-3d')?.addEventListener('click', () => {
+    const next = !document.body.classList.contains('duel-3d-enabled');
+    apply3dViewClass(next);
+    try {
+      localStorage.setItem(DUEL_3D_VIEW_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore storage restriction
+    }
+    sfx.playClick();
+    syncAudioAnd3dButtons();
+  });
+
+  // Delegated 3D Holographic Foil Specular Glint on Desktop Hover
+  const duelScreenEl = document.getElementById('screen-duel');
+  if (duelScreenEl && window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches) {
+    let lastTiltedCard = null;
+    duelScreenEl.addEventListener('pointermove', (ev) => {
+      if (!document.body.classList.contains('duel-3d-enabled')) return;
+      const card = ev.target?.closest?.('.duel-card:not(.is-face-down)');
+      if (lastTiltedCard && lastTiltedCard !== card) {
+        lastTiltedCard.style.removeProperty('--foil-x');
+        lastTiltedCard.style.removeProperty('--foil-y');
+        lastTiltedCard = null;
+      }
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const px = Math.max(0, Math.min(100, ((ev.clientX - r.left) / r.width) * 100));
+      const py = Math.max(0, Math.min(100, ((ev.clientY - r.top) / r.height) * 100));
+      card.style.setProperty('--foil-x', `${px.toFixed(1)}%`);
+      card.style.setProperty('--foil-y', `${py.toFixed(1)}%`);
+      lastTiltedCard = card;
+    }, { passive: true });
+  }
 
   // Smooth horizontal mouse-wheel scrolling when holding 7-20+ cards on Desktop
   document.getElementById('self-hand-container')?.addEventListener('wheel', (ev) => {
