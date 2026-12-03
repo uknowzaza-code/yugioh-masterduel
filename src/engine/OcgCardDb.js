@@ -202,7 +202,8 @@ function findScriptFile(name) {
   const candidates = [
     path.join(SCRIPT_DIR, 'official', name),
     path.join(SCRIPT_DIR, 'pre-release', name),
-    path.join(SCRIPT_DIR, name)
+    path.join(SCRIPT_DIR, name),
+    path.join(SCRIPT_DIR, 'pre-errata', name)
   ];
   for (const p of candidates) {
     if (fs.existsSync(p)) {

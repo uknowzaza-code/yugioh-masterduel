@@ -121,7 +121,7 @@ test('Red-Eyes Darkness Metal Dragon (88264978 & 88264979) loads cleanly in ocgc
     if (utility) core.loadScript(handle, 'utility.lua', utility);
 
     REDMD_PASSCODES.forEach((code, idx) => {
-      assert.ok(readOcgScript('c88264978.lua'), 'Official c88264978.lua must exist');
+      assert.ok(readOcgScript('c88264978.lua'), 'c88264978.lua must resolve via OcgCardDb');
       core.duelNewCard(handle, {
         team: 0,
         duelist: 0,
