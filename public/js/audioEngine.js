@@ -312,54 +312,54 @@ class MasterDuelAudioEngine {
     const k = String(kind || 'NORMAL').toUpperCase();
 
     if (k === 'FUSION') {
-      this._noise({ duration: 0.28, gain: 0.12, filterType: 'bandpass', freq: 520, endFreq: 2600, Q: 3.2, pan, priority: 2 });
-      this._osc({ freq: 293.66, endFreq: 440, duration: 0.24, type: 'sawtooth', gain: 0.07, filterFreq: 1800, pan, priority: 2 });
-      this._osc({ freq: 140, endFreq: 42, duration: 0.26, delay: 0.14, type: 'sine', gain: 0.24, attack: 0.004, pan, priority: 2 });
+      this._noise({ duration: 0.42, gain: 0.12, filterType: 'bandpass', freq: 520, endFreq: 2600, Q: 3.2, pan, priority: 2 });
+      this._osc({ freq: 293.66, endFreq: 440, duration: 0.34, type: 'sawtooth', gain: 0.07, filterFreq: 1800, pan, priority: 2 });
+      this._osc({ freq: 140, endFreq: 42, duration: 0.38, delay: 0.22, type: 'sine', gain: 0.24, attack: 0.004, pan, priority: 2 });
       [440, 554.37, 659.25].forEach((f, idx) => {
-        this._osc({ freq: jitter(f, 0.015), duration: 0.34, delay: 0.14 + idx * 0.025, type: 'triangle', gain: 0.085, pan, priority: 2 });
+        this._osc({ freq: jitter(f, 0.015), duration: 0.62, delay: 0.22 + idx * 0.035, type: 'triangle', gain: 0.085, pan, priority: 2 });
       });
     } else if (k === 'SYNCHRO') {
       // Ascending emerald tuning chimes + radiant slam
       [659.25, 880, 1174.66, 1567.98].forEach((f, idx) => {
-        this._osc({ freq: jitter(f, 0.01), duration: 0.22, delay: idx * 0.045, type: 'sine', gain: 0.085, attack: 0.004, pan, priority: 2 });
+        this._osc({ freq: jitter(f, 0.01), duration: 0.32, delay: idx * 0.06, type: 'sine', gain: 0.085, attack: 0.004, pan, priority: 2 });
       });
-      this._noise({ duration: 0.22, delay: 0.14, gain: 0.1, filterType: 'highpass', freq: 2800, endFreq: 6200, Q: 1.5, pan, priority: 2 });
-      this._osc({ freq: 150, endFreq: 46, duration: 0.24, delay: 0.16, type: 'sine', gain: 0.22, attack: 0.004, pan, priority: 2 });
+      this._noise({ duration: 0.3, delay: 0.2, gain: 0.1, filterType: 'highpass', freq: 2800, endFreq: 6200, Q: 1.5, pan, priority: 2 });
+      this._osc({ freq: 150, endFreq: 46, duration: 0.36, delay: 0.22, type: 'sine', gain: 0.22, attack: 0.004, pan, priority: 2 });
     } else if (k === 'XYZ') {
       // Gravitational black-hole sweep down -> supernova gold burst
-      this._osc({ freq: 380, endFreq: 52, duration: 0.24, type: 'sawtooth', gain: 0.1, filterFreq: 900, pan, priority: 2 });
-      this._noise({ duration: 0.22, gain: 0.1, filterType: 'bandpass', freq: 2200, endFreq: 260, Q: 2.5, pan, priority: 2 });
-      this._osc({ freq: 118, endFreq: 36, duration: 0.32, delay: 0.16, type: 'sine', gain: 0.27, attack: 0.004, pan, priority: 2 });
+      this._osc({ freq: 380, endFreq: 52, duration: 0.34, type: 'sawtooth', gain: 0.1, filterFreq: 900, pan, priority: 2 });
+      this._noise({ duration: 0.32, gain: 0.1, filterType: 'bandpass', freq: 2200, endFreq: 260, Q: 2.5, pan, priority: 2 });
+      this._osc({ freq: 118, endFreq: 36, duration: 0.44, delay: 0.24, type: 'sine', gain: 0.27, attack: 0.004, pan, priority: 2 });
       [523.25, 783.99, 1046.5].forEach((f, idx) => {
-        this._osc({ freq: jitter(f, 0.015), duration: 0.32, delay: 0.17 + idx * 0.02, type: 'triangle', gain: 0.075, pan, priority: 2 });
+        this._osc({ freq: jitter(f, 0.015), duration: 0.64, delay: 0.25 + idx * 0.03, type: 'triangle', gain: 0.075, pan, priority: 2 });
       });
     } else if (k === 'LINK') {
       // Digital circuit lock-in arpeggio + electric snap
       [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-        this._osc({ freq: f, duration: 0.11, delay: idx * 0.036, type: 'square', gain: 0.045, filterFreq: 2600, attack: 0.003, pan, priority: 2 });
+        this._osc({ freq: f, duration: 0.15, delay: idx * 0.052, type: 'square', gain: 0.045, filterFreq: 2600, attack: 0.003, pan, priority: 2 });
       });
-      this._noise({ duration: 0.11, delay: 0.14, gain: 0.11, filterType: 'bandpass', freq: 3400, endFreq: 1400, Q: 2.0, pan, priority: 2 });
-      this._osc({ freq: 145, endFreq: 48, duration: 0.2, delay: 0.14, type: 'sine', gain: 0.21, attack: 0.003, pan, priority: 2 });
+      this._noise({ duration: 0.16, delay: 0.2, gain: 0.11, filterType: 'bandpass', freq: 3400, endFreq: 1400, Q: 2.0, pan, priority: 2 });
+      this._osc({ freq: 145, endFreq: 48, duration: 0.32, delay: 0.2, type: 'sine', gain: 0.21, attack: 0.003, pan, priority: 2 });
     } else if (k === 'RITUAL') {
       // Mystical harmonic swell + flame whoosh
-      this._noise({ duration: 0.3, gain: 0.11, filterType: 'bandpass', freq: 420, endFreq: 1650, Q: 2.2, pan, priority: 2 });
+      this._noise({ duration: 0.42, gain: 0.11, filterType: 'bandpass', freq: 420, endFreq: 1650, Q: 2.2, pan, priority: 2 });
       [220, 329.63, 440].forEach((f, idx) => {
-        this._osc({ freq: f, duration: 0.42, delay: idx * 0.03, type: 'triangle', gain: 0.08, attack: 0.05, filterFreq: 1600, pan, priority: 2 });
+        this._osc({ freq: f, duration: 0.68, delay: idx * 0.045, type: 'triangle', gain: 0.08, attack: 0.06, filterFreq: 1600, pan, priority: 2 });
       });
-      this._osc({ freq: 132, endFreq: 40, duration: 0.26, delay: 0.15, type: 'sine', gain: 0.22, attack: 0.005, pan, priority: 2 });
+      this._osc({ freq: 132, endFreq: 40, duration: 0.36, delay: 0.22, type: 'sine', gain: 0.22, attack: 0.005, pan, priority: 2 });
     } else if (k === 'PENDULUM') {
       // Twin stereo chime sweep
-      this._osc({ freq: 587.33, endFreq: 880, duration: 0.22, type: 'sine', gain: 0.08, pan: -0.5, priority: 2 });
-      this._osc({ freq: 659.25, endFreq: 987.77, duration: 0.22, delay: 0.04, type: 'sine', gain: 0.08, pan: 0.5, priority: 2 });
-      this._osc({ freq: 145, endFreq: 48, duration: 0.2, delay: 0.12, type: 'sine', gain: 0.2, pan, priority: 2 });
+      this._osc({ freq: 587.33, endFreq: 880, duration: 0.3, type: 'sine', gain: 0.08, pan: -0.5, priority: 2 });
+      this._osc({ freq: 659.25, endFreq: 987.77, duration: 0.3, delay: 0.06, type: 'sine', gain: 0.08, pan: 0.5, priority: 2 });
+      this._osc({ freq: 145, endFreq: 48, duration: 0.3, delay: 0.18, type: 'sine', gain: 0.2, pan, priority: 2 });
     } else if (k === 'SPECIAL') {
-      this._osc({ freq: jitter(523.25, 0.03), endFreq: 783.99, duration: 0.16, type: 'triangle', gain: 0.08, pan });
-      this._osc({ freq: 145, endFreq: 50, duration: 0.16, delay: 0.05, type: 'sine', gain: 0.18, attack: 0.003, pan });
-      this._noise({ duration: 0.07, delay: 0.05, gain: 0.08, filterType: 'bandpass', freq: 2000, endFreq: 900, pan });
+      this._osc({ freq: jitter(523.25, 0.03), endFreq: 783.99, duration: 0.22, type: 'triangle', gain: 0.08, pan });
+      this._osc({ freq: 145, endFreq: 50, duration: 0.24, delay: 0.08, type: 'sine', gain: 0.18, attack: 0.003, pan });
+      this._noise({ duration: 0.1, delay: 0.07, gain: 0.08, filterType: 'bandpass', freq: 2000, endFreq: 900, pan });
     } else {
       // Crisp weighty Normal Summon slam
       this.playCardSnap(xOrRect);
-      this._osc({ freq: jitter(440, 0.03), endFreq: 587.33, duration: 0.13, delay: 0.02, type: 'triangle', gain: 0.07, pan });
+      this._osc({ freq: jitter(440, 0.03), endFreq: 587.33, duration: 0.16, delay: 0.02, type: 'triangle', gain: 0.07, pan });
     }
 
     if (isBoss) {
@@ -369,22 +369,22 @@ class MasterDuelAudioEngine {
 
   playBossCutIn() {
     // Deep cinematic brass-like fifth chord + sub drop
-    this._osc({ freq: 92, endFreq: 34, duration: 0.45, delay: 0.06, type: 'sine', gain: 0.28, attack: 0.006, priority: 2 });
+    this._osc({ freq: 92, endFreq: 34, duration: 0.58, delay: 0.1, type: 'sine', gain: 0.28, attack: 0.006, priority: 2 });
     [146.83, 220, 293.66, 440].forEach((f, idx) => {
       this._osc({
         freq: f,
-        duration: 0.52,
-        delay: 0.06 + idx * 0.018,
+        duration: 0.78,
+        delay: 0.1 + idx * 0.025,
         type: 'sawtooth',
         gain: 0.05,
-        attack: 0.03,
+        attack: 0.04,
         filterFreq: 1350,
         filterQ: 1.4,
         pan: (idx % 2 === 0 ? -0.25 : 0.25),
         priority: 2
       });
     });
-    this._noise({ duration: 0.26, delay: 0.04, gain: 0.11, filterType: 'bandpass', freq: 1100, endFreq: 3800, Q: 1.6, priority: 2 });
+    this._noise({ duration: 0.36, delay: 0.06, gain: 0.11, filterType: 'bandpass', freq: 1100, endFreq: 3800, Q: 1.6, priority: 2 });
   }
 
   // ==================== COMBAT, CHAINS & LP ====================

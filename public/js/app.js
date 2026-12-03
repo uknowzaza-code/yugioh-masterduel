@@ -130,6 +130,10 @@ function syncAudioAnd3dButtons() {
   }
   const label3d = document.getElementById('rail-3d-label');
   if (label3d) label3d.textContent = view3dOn ? '3D' : '2D';
+  const menuBtn3d = document.getElementById('btn-menu-3d');
+  if (menuBtn3d) menuBtn3d.setAttribute('aria-pressed', String(view3dOn));
+  const menu3d = document.getElementById('menu-3d-label');
+  if (menu3d) menu3d.textContent = view3dOn ? '3D View: ON' : '3D View: OFF';
 }
 
 apply3dViewClass(getSaved3dView());
@@ -1944,19 +1948,23 @@ function startSandboxDuel() {
 function syncLocalEngineToUI() {
   if (!appState.localEngine) return;
   const engine = appState.localEngine;
+  const prevLocalState = appState.lastRenderedState;
+  const localCooldown = computePostPlayCooldownMs(prevLocalState, engine.state);
+  const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
   appState.currentState = engine.state;
 
   // In SOLO mode, if AI is prompted for a Chain Response during Player 0's turn, let AI respond automatically!
   if (appState.gameMode === 'SOLO' &&
       engine.state.pendingChainPrompt &&
       engine.state.pendingChainPrompt.responderIndex === 1) {
+    const chainDelayMs = reducedMotion ? AI_STEP_REDUCED_MOTION_PACE_MS : Math.max(720, localCooldown);
     setTimeout(() => {
       const aiChainMove = AIPlayer.chooseNextAction(engine, 1, appState.aiDifficulty);
       if (aiChainMove) {
         engine.executeAction(1, aiChainMove);
         syncLocalEngineToUI();
       }
-    }, 450);
+    }, chainDelayMs);
     return;
   }
 
@@ -1975,6 +1983,7 @@ function syncLocalEngineToUI() {
       engine.state.winner === null &&
       engine.state.turnPlayer === 1 &&
       !engine.state.pendingChainPrompt) {
+    const aiStepDelayMs = reducedMotion ? AI_STEP_REDUCED_MOTION_PACE_MS : Math.max(880, localCooldown);
     clearTimeout(appState.aiTimer);
     appState.aiTimer = setTimeout(() => {
       const aiMove = AIPlayer.chooseNextAction(engine, 1, appState.aiDifficulty);
@@ -1982,7 +1991,7 @@ function syncLocalEngineToUI() {
         engine.executeAction(1, aiMove);
         syncLocalEngineToUI();
       }
-    }, 620);
+    }, aiStepDelayMs);
   }
 }
 
@@ -2199,18 +2208,24 @@ function openEffectChoiceModal(sourceCard, effect, steps, baseActionPayload) {
   }
 }
 
-const AI_STEP_IMPACT_PACE_MS = 440;
-const AI_STEP_MINOR_PACE_MS = 380;
-const AI_STEP_PHASE_ONLY_PACE_MS = 250;
-const AI_STEP_FAST_PACE_MS = 320;
-const AI_STEP_TURBO_PACE_MS = 240;
+const AI_STEP_SUMMON_PACE_MS = 1080;
+const AI_STEP_IMPACT_PACE_MS = 820;
+const AI_STEP_MINOR_PACE_MS = 560;
+const AI_STEP_PHASE_ONLY_PACE_MS = 400;
+const AI_STEP_FAST_PACE_MS = 620;
+const AI_STEP_TURBO_PACE_MS = 460;
 const AI_STEP_REDUCED_MOTION_PACE_MS = 180;
+const POST_PLAY_SUMMON_PACE_MS = 950;
+const POST_PLAY_IMPACT_PACE_MS = 680;
+const POST_PLAY_MINOR_PACE_MS = 380;
 const MAX_STATE_SYNC_QUEUE = 40;
 
 const stateSyncPacer = {
   queue: [],
   timer: null,
+  ocgPromptTimer: null,
   lastApplyAt: 0,
+  lastPostPlayPaceMs: 0,
   duelId: null,
   epoch: 0,
   isPlayingAiSteps: false,
@@ -2223,9 +2238,14 @@ function cancelStateSyncPlayback({ clearDuelId = false } = {}) {
     clearTimeout(stateSyncPacer.timer);
     stateSyncPacer.timer = null;
   }
+  if (stateSyncPacer.ocgPromptTimer) {
+    clearTimeout(stateSyncPacer.ocgPromptTimer);
+    stateSyncPacer.ocgPromptTimer = null;
+  }
   stateSyncPacer.queue = [];
   stateSyncPacer.isPlayingAiSteps = false;
   stateSyncPacer.lastAppliedWasAiStep = false;
+  stateSyncPacer.lastPostPlayPaceMs = 0;
   if (clearDuelId) {
     stateSyncPacer.duelId = null;
   }
@@ -2251,11 +2271,7 @@ function buildClientStateSyncSig(state) {
   ].join('|');
 }
 
-function computeStepPaceMs(prevState, nextPayload, remainingQueueLen) {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-    return AI_STEP_REDUCED_MOTION_PACE_MS;
-  }
-  const nextState = nextPayload?.state;
+function classifyFreshEventPace(prevState, nextState) {
   const prevSeq = Number(prevState?.eventSeq || 0);
   const prevBattleSeq = Number(prevState?.battleSeq || 0);
   const hasBattle = Number(nextState?.battleSeq || 0) > prevBattleSeq;
@@ -2268,22 +2284,46 @@ function computeStepPaceMs(prevState, nextPayload, remainingQueueLen) {
   const freshEvents = Array.isArray(nextState?.recentEvents)
     ? nextState.recentEvents.filter((ev) => ev && (typeof ev.seq !== 'number' || ev.seq > prevSeq))
     : [];
+  const hasSummon = freshEvents.some((ev) => ev.type === 'SUMMON');
   const hasHighImpactEvent = hasBattle || hasLpDelta || freshEvents.some((ev) => (
-    ev.type === 'SUMMON' || ev.type === 'CHAINING' || ev.type === 'SET' || ev.type === 'POS_CHANGE'
+    ev.type === 'CHAINING' || ev.type === 'SET' || ev.type === 'POS_CHANGE'
   ));
   const hasMinorCardEvent = freshEvents.some((ev) => ev.type === 'DRAW' || ev.type === 'MOVE');
+  return { hasSummon, hasHighImpactEvent, hasMinorCardEvent };
+}
+
+function computePostPlayCooldownMs(prevState, nextState) {
+  if (!prevState || !nextState) return 0;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    return AI_STEP_REDUCED_MOTION_PACE_MS;
+  }
+  const { hasSummon, hasHighImpactEvent, hasMinorCardEvent } = classifyFreshEventPace(prevState, nextState);
+  if (hasSummon) return POST_PLAY_SUMMON_PACE_MS;
+  if (hasHighImpactEvent) return POST_PLAY_IMPACT_PACE_MS;
+  if (hasMinorCardEvent) return POST_PLAY_MINOR_PACE_MS;
+  return 0;
+}
+
+function computeStepPaceMs(prevState, nextPayload, remainingQueueLen) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    return AI_STEP_REDUCED_MOTION_PACE_MS;
+  }
+  const nextState = nextPayload?.state;
+  const { hasSummon, hasHighImpactEvent, hasMinorCardEvent } = classifyFreshEventPace(prevState, nextState);
 
   let baseMs = AI_STEP_PHASE_ONLY_PACE_MS;
-  if (hasHighImpactEvent) {
+  if (hasSummon) {
+    baseMs = AI_STEP_SUMMON_PACE_MS;
+  } else if (hasHighImpactEvent) {
     baseMs = AI_STEP_IMPACT_PACE_MS;
   } else if (hasMinorCardEvent) {
     baseMs = AI_STEP_MINOR_PACE_MS;
   }
 
-  if (remainingQueueLen > 12) {
+  if (remainingQueueLen > 18) {
     return Math.min(baseMs, AI_STEP_TURBO_PACE_MS);
   }
-  if (remainingQueueLen > 6) {
+  if (remainingQueueLen > 10) {
     return Math.min(baseMs, AI_STEP_FAST_PACE_MS);
   }
   return baseMs;
@@ -2291,6 +2331,12 @@ function computeStepPaceMs(prevState, nextPayload, remainingQueueLen) {
 
 function applyDuelStateSync(payload) {
   const { mode, state, playerIndex, legalActions, isAiStep = false } = payload || {};
+  if (stateSyncPacer.ocgPromptTimer) {
+    clearTimeout(stateSyncPacer.ocgPromptTimer);
+    stateSyncPacer.ocgPromptTimer = null;
+  }
+  const prevState = appState.lastRenderedState;
+  stateSyncPacer.lastPostPlayPaceMs = computePostPlayCooldownMs(prevState, state);
   appState.currentState = state;
   appState.myPlayerIndex = playerIndex;
   appState.legalActions = legalActions;
@@ -2309,7 +2355,27 @@ function applyDuelStateSync(payload) {
       : null;
   renderDuelScreen({ isAiStep: Boolean(isAiStep) });
   if (appState.activeOcgPrompt) {
-    renderOcgPromptModal(appState.activeOcgPrompt);
+    const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    const deferMs = (!isAiStep && !reducedMotion && stateSyncPacer.lastPostPlayPaceMs >= POST_PLAY_IMPACT_PACE_MS)
+      ? Math.min(stateSyncPacer.lastPostPlayPaceMs - 140, 780)
+      : 0;
+    if (deferMs > 0) {
+      closeYgoproCardStrip('ocg-strip');
+      const dlg = document.getElementById('dialog-zone-browser');
+      if (dlg?.open && dlg.dataset.ocgPrompt === '1') {
+        dlg.dataset.ocgPrompt = '';
+        dlg.close();
+      }
+      const expectedEpoch = stateSyncPacer.epoch;
+      const promptToShow = appState.activeOcgPrompt;
+      stateSyncPacer.ocgPromptTimer = setTimeout(() => {
+        stateSyncPacer.ocgPromptTimer = null;
+        if (stateSyncPacer.epoch !== expectedEpoch || appState.activeOcgPrompt !== promptToShow) return;
+        renderOcgPromptModal(promptToShow);
+      }, deferMs);
+    } else {
+      renderOcgPromptModal(appState.activeOcgPrompt);
+    }
   } else {
     clearZonePickMode(true);
     closeYgoproCardStrip('ocg-strip');
@@ -2329,10 +2395,11 @@ function pumpStateSyncQueue() {
     return;
   }
   const peek = stateSyncPacer.queue[0];
-  const shouldPace = Boolean(stateSyncPacer.lastAppliedWasAiStep || peek?.isAiStep);
-  const paceMs = shouldPace
+  const shouldPaceAi = Boolean(stateSyncPacer.lastAppliedWasAiStep || peek?.isAiStep);
+  const stepPaceMs = shouldPaceAi
     ? computeStepPaceMs(appState.lastRenderedState, peek, stateSyncPacer.queue.length)
     : 0;
+  const paceMs = Math.max(stepPaceMs, stateSyncPacer.lastPostPlayPaceMs || 0);
   const elapsed = Date.now() - stateSyncPacer.lastApplyAt;
   const waitMs = Math.max(0, paceMs - elapsed);
   const expectedEpoch = stateSyncPacer.epoch;
@@ -2396,8 +2463,16 @@ function enqueuePacedStateSync(payload) {
     return;
   }
 
-  // Human / non-AI sync with no AI playback ahead applies immediately (0ms lag)
-  if (!payload.isAiStep && !stateSyncPacer.isPlayingAiSteps && stateSyncPacer.queue.length === 0 && !stateSyncPacer.timer) {
+  // Human / non-AI sync applies immediately (0ms lag) unless a summon/impact animation is still playing out
+  const elapsedSinceLast = Date.now() - stateSyncPacer.lastApplyAt;
+  const postPlayCooldown = stateSyncPacer.lastPostPlayPaceMs || 0;
+  if (
+    !payload.isAiStep &&
+    !stateSyncPacer.isPlayingAiSteps &&
+    stateSyncPacer.queue.length === 0 &&
+    !stateSyncPacer.timer &&
+    elapsedSinceLast >= postPlayCooldown
+  ) {
     stateSyncPacer.lastApplyAt = Date.now();
     stateSyncPacer.lastAppliedWasAiStep = false;
     applyDuelStateSync(payload);
@@ -2594,6 +2669,27 @@ function renderDuelScreen(renderOpts = {}) {
   setTextIfChanged('opp-banished-count', opp.banished.length);
   setTextIfChanged('opp-gy-mat-count', opp.gy.length);
   setTextIfChanged('opp-banished-mat-count', opp.banished.length);
+
+  // Sync 3D stack depth & empty state for Main Deck, Extra Deck, GY, and Banished piles
+  const syncPileDepth3D = (selectorOrEl, count, baseZ, maxZ, step, emptyZ = 2) => {
+    const el = typeof selectorOrEl === 'string' ? document.querySelector(selectorOrEl) : selectorOrEl;
+    if (!el) return;
+    const isEmpty = count <= 0;
+    el.classList.toggle('pile-empty', isEmpty);
+    const zPx = isEmpty ? emptyZ : Math.min(maxZ, Math.round(baseZ + count * step));
+    const nextZ = `${zPx}px`;
+    if (el.style.getPropertyValue('--pile-z') !== nextZ) {
+      el.style.setProperty('--pile-z', nextZ);
+    }
+  };
+  syncPileDepth3D('.self-deck-pile', me.deck.length, 6, 18, 0.25, 2);
+  syncPileDepth3D('.opp-deck-pile', opp.deck.length, 6, 18, 0.25, 2);
+  syncPileDepth3D('#btn-self-extra', me.extra.length, 6, 15, 0.6, 2);
+  syncPileDepth3D('.opp-extra-pile', opp.extra.length, 6, 15, 0.6, 2);
+  syncPileDepth3D('#btn-self-gy', me.gy.length, 5, 13, 0.4, 4);
+  syncPileDepth3D('#btn-opp-gy-mat', opp.gy.length, 5, 13, 0.4, 4);
+  syncPileDepth3D('#btn-self-banished', me.banished.length, 5, 13, 0.4, 4);
+  syncPileDepth3D('#btn-opp-banished-mat', opp.banished.length, 5, 13, 0.4, 4);
 
   // Opponent Hand Backs (cap visible card backs to 6 + explicit count badge for large hands like 20 cards)
   const oppHandBar = document.getElementById('opp-hand-bar');
@@ -2823,7 +2919,11 @@ function renderDuelScreen(renderOpts = {}) {
       ? t(lang, isWin ? 'surrenderOppReason' : 'surrenderSelfReason')
       : (state.winReasonTh || state.winReason || '');
     document.getElementById('duel-result-reason').textContent = reasonText;
-    if (!resDlg.open) resDlg.showModal();
+    if (!resDlg.open) {
+      resDlg.showModal();
+      if (isWin) sfx.playVictory();
+      else sfx.playDefeat();
+    }
   } else if (resDlg?.open) {
     resDlg.close();
   }
@@ -3230,6 +3330,31 @@ function createCardElement(card, options = {}) {
     ? `<span class="atk-stat">${card.currentAtk ?? card.atk ?? 0}</span><span class="stat-sep">/</span><span class="def-stat">${card.frame === 'LINK' ? `L-${card.linkRating ?? 1}` : (card.currentDef ?? card.def ?? 0)}</span>`
     : `<span class="spell-trap-tag">${cardKind}</span>`;
 
+  const standupAccentMap = {
+    FUSION: '#c084fc',
+    SYNCHRO: '#4ade80',
+    XYZ: '#fbbf24',
+    LINK: '#38bdf8',
+    RITUAL: '#60a5fa',
+    SPELL: '#10b981',
+    TRAP: '#ec4899'
+  };
+  const standupAccent = standupAccentMap[card.frame] || standupAccentMap[cardKind] || '#f5c542';
+  const standupStatText = cardKind === 'MONSTER'
+    ? (isDef && card.frame !== 'LINK'
+      ? `DEF ${card.currentDef ?? card.def ?? 0}`
+      : `ATK ${card.currentAtk ?? card.atk ?? 0}`)
+    : cardKind;
+  const shouldRenderStandup = cardKind === 'MONSTER' && (card.zone === 'MMZ' || card.zone === 'EMZ') && !isFaceDown && !isSetOwn;
+  const standupPanelHtml = shouldRenderStandup
+    ? `<div class="card-3d-standup-panel" style="--standup-accent:${standupAccent}" aria-hidden="true">
+        <div class="card-3d-standup-holo">
+          <img class="card-3d-standup-art" src="${getCardArtUrl(card)}" alt="" draggable="false" loading="lazy" decoding="async" />
+          <div class="card-3d-standup-plate">${escapeHtml(standupStatText)}</div>
+        </div>
+      </div>`
+    : '';
+
   el.innerHTML = `
     <div class="card-mini-header-row">
       <span class="card-mini-title">${escapeHtml(cardName)}</span>
@@ -3246,12 +3371,23 @@ function createCardElement(card, options = {}) {
     ${card.effectsNegated ? `<div class="negated-badge">${iconSvg('negate')}<span>${appState.lang === 'en' ? 'Negated' : 'ใบ้เอฟเฟค'}</span></div>` : ''}
     ${Array.isArray(card.overlayUnits) && card.overlayUnits.length > 0 ? `<div class="xyz-overlay-badge">OVL ${card.overlayUnits.length}</div>` : ''}
     ${chainBadgeHtml}
+    ${standupPanelHtml}
   `;
 
-  const img = el.querySelector('img');
-  img.addEventListener('error', () => {
-    img.src = generateProceduralCardSvg(card);
-  }, { once: true });
+  const img = el.querySelector('img.card-mini-art');
+  const standupImg = el.querySelector('img.card-3d-standup-art');
+  if (img) {
+    img.addEventListener('error', () => {
+      const fallback = generateProceduralCardSvg(card);
+      img.src = fallback;
+      if (standupImg) standupImg.src = fallback;
+    }, { once: true });
+  }
+  if (standupImg) {
+    standupImg.addEventListener('error', () => {
+      standupImg.src = generateProceduralCardSvg(card);
+    }, { once: true });
+  }
 
   el.addEventListener('mouseenter', () => inspectCard(card));
   return el;
@@ -7314,7 +7450,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-menu-sfx')?.addEventListener('click', handleToggleSfx);
   document.getElementById('btn-toggle-bgm')?.addEventListener('click', handleToggleBgm);
   document.getElementById('btn-menu-bgm')?.addEventListener('click', handleToggleBgm);
-  document.getElementById('btn-toggle-3d')?.addEventListener('click', () => {
+  const handleToggle3d = () => {
     const next = !document.body.classList.contains('duel-3d-enabled');
     apply3dViewClass(next);
     try {
@@ -7324,7 +7460,9 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     sfx.playClick();
     syncAudioAnd3dButtons();
-  });
+  };
+  document.getElementById('btn-toggle-3d')?.addEventListener('click', handleToggle3d);
+  document.getElementById('btn-menu-3d')?.addEventListener('click', handleToggle3d);
 
   // Delegated 3D Holographic Foil Specular Glint on Desktop Hover
   const duelScreenEl = document.getElementById('screen-duel');

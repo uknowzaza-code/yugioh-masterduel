@@ -503,60 +503,66 @@ class Vfx3dCanvasEngine {
 
   playSummonSlam3d(cx, cy, color = '#38bdf8') {
     if (prefersReducedMotion()) return;
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 62, color, age: 0, life: 0.34 });
-    this._spawnBurst3d(cx, cy, 14, color, { speed: 170, size: 2.6, life: 0.34, shape: 'spark' });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 74, color, age: 0, life: 0.68 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 52, color: '#ffffff', age: -0.09, life: 0.54 });
+    this._spawnBurst3d(cx, cy, 20, color, { speed: 190, size: 3.0, life: 0.62, shape: 'spark' });
     this._wake();
   }
 
   playFusion3d(cx, cy, materialPoints = []) {
     if (prefersReducedMotion()) return;
     this._spawnMaterialTrails(materialPoints, cx, cy, '#e879f9');
-    this.effects.push({ type: 'fusionHelix', cx, cy, age: 0, life: 0.62 });
-    this._spawnBurst3d(cx, cy, 28, '#e879f9', { speed: 240, size: 3.4, life: 0.54 });
-    this._spawnBurst3d(cx, cy, 14, '#ffffff', { speed: 190, size: 2.4, life: 0.42, shape: 'spark' });
+    this.effects.push({ type: 'fusionHelix', cx, cy, age: 0, life: 1.05 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 92, color: '#e879f9', age: -0.35, life: 0.68 });
+    this._spawnBurst3d(cx, cy, 32, '#e879f9', { speed: 240, size: 3.6, life: 0.88 });
+    this._spawnBurst3d(cx, cy, 18, '#ffffff', { speed: 190, size: 2.6, life: 0.72, shape: 'spark' });
     this._wake();
   }
 
   playSynchro3d(cx, cy, materialPoints = []) {
     if (prefersReducedMotion()) return;
     this._spawnMaterialTrails(materialPoints, cx, cy, '#4ade80');
-    this.effects.push({ type: 'synchroRings', cx, cy, age: 0, life: 0.58 });
-    this._spawnBurst3d(cx, cy, 26, '#86efac', { speed: 250, size: 3.2, life: 0.5 });
-    this._spawnBurst3d(cx, cy, 16, '#ffffff', { speed: 210, size: 2.4, life: 0.44, shape: 'spark' });
+    this.effects.push({ type: 'synchroRings', cx, cy, age: 0, life: 1.05 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 92, color: '#4ade80', age: -0.32, life: 0.68 });
+    this._spawnBurst3d(cx, cy, 30, '#86efac', { speed: 250, size: 3.4, life: 0.86 });
+    this._spawnBurst3d(cx, cy, 18, '#ffffff', { speed: 210, size: 2.6, life: 0.74, shape: 'spark' });
     this._wake();
   }
 
   playXyz3d(cx, cy, materialPoints = []) {
     if (prefersReducedMotion()) return;
     this._spawnMaterialTrails(materialPoints, cx, cy, '#fbbf24');
-    this.effects.push({ type: 'xyzGalaxy', cx, cy, age: 0, life: 0.62 });
-    this._spawnBurst3d(cx, cy, 30, '#fbbf24', { speed: 260, size: 3.5, life: 0.56 });
-    this._spawnBurst3d(cx, cy, 16, '#a78bfa', { speed: 200, size: 2.8, life: 0.48 });
+    this.effects.push({ type: 'xyzGalaxy', cx, cy, age: 0, life: 1.12 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 96, color: '#fbbf24', age: -0.4, life: 0.7 });
+    this._spawnBurst3d(cx, cy, 34, '#fbbf24', { speed: 260, size: 3.6, life: 0.92 });
+    this._spawnBurst3d(cx, cy, 18, '#a78bfa', { speed: 200, size: 3.0, life: 0.8 });
     this._wake();
   }
 
   playLink3d(cx, cy, materialPoints = []) {
     if (prefersReducedMotion()) return;
     this._spawnMaterialTrails(materialPoints, cx, cy, '#38bdf8');
-    this.effects.push({ type: 'linkCircuit', cx, cy, age: 0, life: 0.54 });
-    this._spawnBurst3d(cx, cy, 26, '#38bdf8', { speed: 240, size: 3.0, life: 0.46, shape: 'spark' });
-    this._spawnBurst3d(cx, cy, 10, '#facc15', { speed: 180, size: 2.8, life: 0.4 });
+    this.effects.push({ type: 'linkCircuit', cx, cy, age: 0, life: 0.96 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 88, color: '#38bdf8', age: -0.26, life: 0.64 });
+    this._spawnBurst3d(cx, cy, 28, '#38bdf8', { speed: 240, size: 3.2, life: 0.82, shape: 'spark' });
+    this._spawnBurst3d(cx, cy, 14, '#facc15', { speed: 180, size: 3.0, life: 0.72 });
     this._wake();
   }
 
   playRitual3d(cx, cy, materialPoints = []) {
     if (prefersReducedMotion()) return;
     this._spawnMaterialTrails(materialPoints, cx, cy, '#60a5fa');
-    this.effects.push({ type: 'ritualSigil', cx, cy, age: 0, life: 0.58 });
-    this._spawnBurst3d(cx, cy, 26, '#60a5fa', { speed: 210, size: 3.4, life: 0.54 });
+    this.effects.push({ type: 'ritualSigil', cx, cy, age: 0, life: 1.05 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 88, color: '#60a5fa', age: -0.3, life: 0.66 });
+    this._spawnBurst3d(cx, cy, 28, '#60a5fa', { speed: 210, size: 3.6, life: 0.86 });
     this._wake();
   }
 
   playPendulum3d(scalePoints = [], cx, cy) {
     if (prefersReducedMotion()) return;
     this._spawnMaterialTrails(scalePoints, cx, cy, '#2dd4bf');
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 78, color: '#2dd4bf', age: 0, life: 0.44 });
-    this._spawnBurst3d(cx, cy, 24, '#2dd4bf', { speed: 230, size: 3.2, life: 0.48 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 88, color: '#2dd4bf', age: 0, life: 0.86 });
+    this._spawnBurst3d(cx, cy, 28, '#2dd4bf', { speed: 230, size: 3.4, life: 0.82 });
     this._wake();
   }
 
@@ -569,20 +575,20 @@ class Vfx3dCanvasEngine {
       isDirect,
       isHeavy,
       age: 0,
-      life: 0.34
+      life: 0.56
     });
     this.effects.push({
       type: 'slamRing',
       cx, cy,
-      maxR: isHeavy ? 86 : 60,
+      maxR: isHeavy ? 96 : 68,
       color: isDirect ? '#fb7185' : '#facc15',
       age: 0,
-      life: 0.32
+      life: 0.54
     });
-    this._spawnBurst3d(cx, cy, isHeavy ? 30 : 18, isDirect ? '#fb7185' : '#fde047', {
+    this._spawnBurst3d(cx, cy, isHeavy ? 32 : 20, isDirect ? '#fb7185' : '#fde047', {
       speed: isHeavy ? 320 : 240,
-      size: 3.2,
-      life: 0.42,
+      size: 3.4,
+      life: 0.64,
       shape: 'spark'
     });
     this._wake();
@@ -590,8 +596,22 @@ class Vfx3dCanvasEngine {
 
   playShatter3d(cx, cy, color = '#fb7185') {
     if (prefersReducedMotion()) return;
-    this._spawnBurst3d(cx, cy, 22, color, { speed: 260, size: 4.0, life: 0.5, shape: 'shard' });
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 54, color, age: 0, life: 0.3 });
+    this._spawnBurst3d(cx, cy, 26, color, { speed: 260, size: 4.2, life: 0.74, shape: 'shard' });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 66, color, age: 0, life: 0.52 });
+    this._wake();
+  }
+
+  playActivation3d(cx, cy, color = '#10b981', kind = 'SPELL') {
+    if (prefersReducedMotion()) return;
+    if (kind === 'TRAP') {
+      this.effects.push({ type: 'slamRing', cx, cy, maxR: 76, color, age: 0, life: 0.64 });
+      this.effects.push({ type: 'slamRing', cx, cy, maxR: 48, color: '#fbcfe8', age: -0.08, life: 0.52 });
+      this._spawnBurst3d(cx, cy, 20, color, { speed: 220, size: 3.2, life: 0.62, shape: 'shard' });
+    } else {
+      this.effects.push({ type: 'slamRing', cx, cy, maxR: 78, color, age: 0, life: 0.68 });
+      this.effects.push({ type: 'slamRing', cx, cy, maxR: 52, color: '#a7f3d0', age: -0.1, life: 0.54 });
+      this._spawnBurst3d(cx, cy, 22, color, { speed: 210, size: 3.0, life: 0.64, shape: 'spark' });
+    }
     this._wake();
   }
 

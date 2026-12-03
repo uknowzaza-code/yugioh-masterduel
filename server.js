@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { getSharedOcgCore, YGOProEngine } from './src/engine/YGOProEngine.js';
@@ -35,6 +36,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const CUSTOM_CARDS_FILE = path.join(__dirname, 'src', 'cards', 'custom_cards.json');
 const CUSTOM_DECKS_FILE = path.join(__dirname, 'src', 'cards', 'custom_decks.json');
+const staticGzipCache = new Map();
 
 // Load persisted custom cards on startup
 function loadPersistedCustomCards() {
@@ -719,7 +721,14 @@ const server = http.createServer(async (req, res) => {
     filePath = path.join(__dirname, 'public', safeRel);
   }
 
-  if (!filePath || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('404 Not Found');
+    return;
+  }
+
+  const stat = fs.statSync(filePath);
+  if (stat.isDirectory()) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('404 Not Found');
     return;
@@ -727,9 +736,48 @@ const server = http.createServer(async (req, res) => {
 
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  res.writeHead(200, {
+  const etag = `W/"${stat.size}-${Math.trunc(stat.mtimeMs)}"`;
+  const baseHeaders = {
     'Content-Type': contentType,
-    'Cache-Control': 'no-store, must-revalidate'
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'ETag': etag,
+    'Vary': 'Accept-Encoding'
+  };
+
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, baseHeaders);
+    res.end();
+    return;
+  }
+
+  const isCompressible =
+    stat.size >= 1024 &&
+    (ext === '.html' || ext === '.css' || ext === '.js' || ext === '.mjs' || ext === '.json' || ext === '.svg' || ext === '.txt');
+  const acceptsGzip = String(req.headers['accept-encoding'] || '').includes('gzip');
+
+  if (isCompressible && acceptsGzip) {
+    const cacheKey = `${filePath}|${etag}`;
+    let gzBuf = staticGzipCache.get(cacheKey);
+    if (!gzBuf) {
+      gzBuf = zlib.gzipSync(fs.readFileSync(filePath), { level: 6 });
+      if (staticGzipCache.size >= 64) {
+        const oldestKey = staticGzipCache.keys().next().value;
+        if (oldestKey !== undefined) staticGzipCache.delete(oldestKey);
+      }
+      staticGzipCache.set(cacheKey, gzBuf);
+    }
+    res.writeHead(200, {
+      ...baseHeaders,
+      'Content-Encoding': 'gzip',
+      'Content-Length': gzBuf.length
+    });
+    res.end(gzBuf);
+    return;
+  }
+
+  res.writeHead(200, {
+    ...baseHeaders,
+    'Content-Length': stat.size
   });
   fs.createReadStream(filePath).pipe(res);
 });

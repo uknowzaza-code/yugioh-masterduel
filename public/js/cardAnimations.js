@@ -225,6 +225,14 @@ export function captureBoardSnapshot(state, myIdx) {
     }
   });
 
+  const negatedIds = new Set();
+  for (const p of [me, opp]) {
+    const fieldArr = [...(p?.mmz || []), ...(p?.stz || []), ...(p?.emzSlots || []), p?.emz, p?.fieldSpell];
+    for (const fc of fieldArr) {
+      if (fc?.effectsNegated && fc.instanceId) negatedIds.add(fc.instanceId);
+    }
+  }
+
   handOrder.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 
   const oppHandRects = [];
@@ -245,6 +253,7 @@ export function captureBoardSnapshot(state, myIdx) {
     handOrder,
     cards,
     zones,
+    negatedIds,
     slotRects: captureSlotRects(),
     piles: {
       selfDeck: getRectIfVisible('.self-deck-pile'),
@@ -472,11 +481,11 @@ function animateCardSlam(cardEl, delay = 0, frameBudget = null, isHeavy = false)
   frameBudget?.animatedEls?.add(cardEl);
   cardEl.animate(
     [
-      { translate: `0px ${isHeavy ? -22 : -14}px`, scale: isHeavy ? '1.22' : '1.14', opacity: 0.25 },
-      { translate: '0px 2px', scale: '0.97', opacity: 1, offset: 0.72 },
+      { translate: `0px ${isHeavy ? -28 : -18}px`, scale: isHeavy ? '1.26' : '1.16', opacity: 0.25 },
+      { translate: '0px 3px', scale: '0.96', opacity: 1, offset: 0.72 },
       { translate: '0px 0px', scale: '1', opacity: 1 }
     ],
-    { duration: isHeavy ? 250 : 210, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }
+    { duration: isHeavy ? 440 : 360, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }
   );
 }
 
@@ -514,13 +523,13 @@ function spawnBossCutIn(cardMeta, summonLabel, accentColor, delay = 0) {
   const anim = el.animate(
     [
       { transform: 'translate3d(-14%, -50%, 0) skewX(-8deg) scale(0.94)', opacity: 0 },
-      { transform: 'translate3d(0%, -50%, 0) skewX(-8deg) scale(1)', opacity: 1, offset: 0.16 },
-      { transform: 'translate3d(0%, -50%, 0) skewX(-8deg) scale(1)', opacity: 1, offset: 0.78 },
+      { transform: 'translate3d(0%, -50%, 0) skewX(-8deg) scale(1)', opacity: 1, offset: 0.14 },
+      { transform: 'translate3d(0%, -50%, 0) skewX(-8deg) scale(1)', opacity: 1, offset: 0.8 },
       { transform: 'translate3d(12%, -50%, 0) skewX(-8deg) scale(1.03)', opacity: 0 }
     ],
-    { duration: 820, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+    { duration: 1150, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
   );
-  attachVfxElement(el, anim, 820 + delay);
+  attachVfxElement(el, anim, 1150 + delay);
 }
 
 function spawnCallout() {
@@ -555,8 +564,8 @@ function spawnFusionSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudge
     sfx.playSummon('FUSION', rect, isBoss);
     if (isBoss) triggerPlaymatMicroShake(false);
   }, delay);
-  animateCardSlam(cardEl, delay + 90, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'FUSION SUMMON', '#e879f9', delay + 40);
+  animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'FUSION SUMMON', '#e879f9', delay + 80);
 }
 
 function spawnSynchroSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
@@ -569,8 +578,8 @@ function spawnSynchroSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudg
     sfx.playSummon('SYNCHRO', rect, isBoss);
     if (isBoss) triggerPlaymatMicroShake(false);
   }, delay);
-  animateCardSlam(cardEl, delay + 95, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'SYNCHRO SUMMON', '#4ade80', delay + 40);
+  animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'SYNCHRO SUMMON', '#4ade80', delay + 80);
 }
 
 function spawnXyzSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
@@ -583,8 +592,8 @@ function spawnXyzSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget =
     sfx.playSummon('XYZ', rect, isBoss);
     if (isBoss) triggerPlaymatMicroShake(false);
   }, delay);
-  animateCardSlam(cardEl, delay + 100, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'XYZ SUMMON', '#fbbf24', delay + 40);
+  animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'XYZ SUMMON', '#fbbf24', delay + 80);
 }
 
 function spawnLinkSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
@@ -597,8 +606,8 @@ function spawnLinkSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget 
     sfx.playSummon('LINK', rect, isBoss);
     if (isBoss) triggerPlaymatMicroShake(false);
   }, delay);
-  animateCardSlam(cardEl, delay + 80, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'LINK SUMMON', '#38bdf8', delay + 40);
+  animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'LINK SUMMON', '#38bdf8', delay + 80);
 }
 
 function spawnRitualSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
@@ -611,8 +620,8 @@ function spawnRitualSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudge
     sfx.playSummon('RITUAL', rect, isBoss);
     if (isBoss) triggerPlaymatMicroShake(false);
   }, delay);
-  animateCardSlam(cardEl, delay + 95, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'RITUAL SUMMON', '#60a5fa', delay + 40);
+  animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
+  if (isBoss) spawnBossCutIn(cardMeta, 'RITUAL SUMMON', '#60a5fa', delay + 80);
 }
 
 function spawnPendulumBeamVfx(targetRect, controller, myIdx, delay = 0) {
@@ -630,37 +639,15 @@ function spawnPendulumBeamVfx(targetRect, controller, myIdx, delay = 0) {
 function spawnSpellActivationVfx(rect, cardMeta, cardEl, destPileRect, delay = 0, frameBudget = null) {
   if (!isValidRect(rect)) return;
   const isField = cardMeta?.subtype === 'FIELD' || cardMeta?.subType === 'FIELD';
-  const isQuick = cardMeta?.subtype === 'QUICK_PLAY' || cardMeta?.subType === 'QUICK_PLAY';
-  const label = isField ? 'FIELD SPELL ❖' : isQuick ? 'QUICK-PLAY ⚡' : 'SPELL ACTIVATE';
-  spawnCallout(rect, label, isField ? '#2dd4bf' : '#10b981', delay + 40, frameBudget);
   if (prefersReducedMotion()) return;
 
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
+  const color = isField ? '#2dd4bf' : '#10b981';
 
-  const circle = document.createElement('div');
-  circle.className = 'vfx-spell-circle';
-  circle.style.left = `${cx}px`;
-  circle.style.top = `${cy}px`;
-  circle.innerHTML = `
-    <svg viewBox="0 0 120 120" width="122" height="122" aria-hidden="true">
-      <circle cx="60" cy="60" r="49" fill="rgba(16,185,129,0.14)" stroke="#34d399" stroke-width="2.6" stroke-dasharray="12 5"/>
-      <circle cx="60" cy="60" r="35" fill="none" stroke="#6ee7b7" stroke-width="2"/>
-      <polygon points="60,15 99,83 21,83" fill="none" stroke="#10b981" stroke-width="2"/>
-      <polygon points="60,105 99,37 21,37" fill="none" stroke="#34d399" stroke-width="2"/>
-    </svg>
-  `;
-  getVfxLayer().appendChild(circle);
-
-  const circleAnim = circle.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(0.35) rotate(0deg)', opacity: 0 },
-      { transform: 'translate(-50%, -50%) scale(1.06) rotate(75deg)', opacity: 1, offset: 0.35 },
-      { transform: 'translate(-50%, -50%) scale(1.34) rotate(135deg)', opacity: 0 }
-    ],
-    { duration: 560, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(circle, circleAnim, 560 + delay);
+  scheduleVfxTimer(() => {
+    vfx3d.playActivation3d(cx, cy, color, 'SPELL');
+  }, delay);
 
   if (cardEl && (!frameBudget || !frameBudget.animatedEls.has(cardEl))) {
     frameBudget?.animatedEls.add(cardEl);
@@ -670,7 +657,7 @@ function spawnSpellActivationVfx(rect, cardMeta, cardEl, destPileRect, delay = 0
         { translate: '0px -6px', scale: '1.14', opacity: 1, offset: 0.38 },
         { translate: '0px 0px', scale: '1', opacity: 1 }
       ],
-      { duration: 340, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+      { duration: 380, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
     );
   } else if (!cardEl && cardMeta) {
     // Card already moved off-field (resolved to GY) in same tick -> brief on-slot preview ghost!
@@ -785,33 +772,14 @@ function spawnTrapFlipVfx(rect, cardMeta, cardEl, destPileRect, delay = 0, frame
   if (!isValidRect(rect)) return;
   const isCounter = cardMeta?.subtype === 'COUNTER' || cardMeta?.subType === 'COUNTER';
   const color = isCounter ? '#fb7185' : '#ec4899';
-  spawnCallout(rect, isCounter ? 'COUNTER TRAP ⮌' : 'TRAP FLIP!', color, delay + 60, frameBudget);
   if (prefersReducedMotion()) return;
 
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
 
-  const burst = document.createElement('div');
-  burst.className = 'vfx-trap-burst';
-  burst.style.left = `${cx}px`;
-  burst.style.top = `${cy}px`;
-  burst.innerHTML = `
-    <svg viewBox="0 0 120 120" width="118" height="118" aria-hidden="true">
-      <rect x="20" y="20" width="80" height="80" rx="10" fill="rgba(236,72,153,0.16)" stroke="${color}" stroke-width="3" transform="rotate(45 60 60)"/>
-      <circle cx="60" cy="60" r="44" fill="none" stroke="#fbcfe8" stroke-width="2.5" stroke-dasharray="14 8"/>
-    </svg>
-  `;
-  getVfxLayer().appendChild(burst);
-
-  const bAnim = burst.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(0.35) rotate(0deg)', opacity: 0 },
-      { transform: 'translate(-50%, -50%) scale(1.12) rotate(35deg)', opacity: 1, offset: 0.35 },
-      { transform: 'translate(-50%, -50%) scale(1.42) rotate(60deg)', opacity: 0 }
-    ],
-    { duration: 500, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(burst, bAnim, 500 + delay);
+  scheduleVfxTimer(() => {
+    vfx3d.playActivation3d(cx, cy, color, 'TRAP');
+  }, delay);
 
   if (cardEl && (!frameBudget || !frameBudget.animatedEls.has(cardEl))) {
     frameBudget?.animatedEls.add(cardEl);
@@ -828,35 +796,16 @@ function spawnTrapFlipVfx(rect, cardMeta, cardEl, destPileRect, delay = 0, frame
   }
 }
 
-function spawnMonsterFlipVfx(rect, cardEl, label = 'FLIP!', delay = 0, frameBudget = null) {
+function spawnMonsterFlipVfx(rect, cardEl, _label = 'FLIP!', delay = 0, frameBudget = null) {
   if (!isValidRect(rect)) return;
-  spawnCallout(rect, label, '#fbbf24', delay + 60, frameBudget);
   if (prefersReducedMotion()) return;
 
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
 
-  const burst = document.createElement('div');
-  burst.className = 'vfx-flip-burst';
-  burst.style.left = `${cx}px`;
-  burst.style.top = `${cy}px`;
-  burst.innerHTML = `
-    <svg viewBox="0 0 120 120" width="110" height="110" aria-hidden="true">
-      <circle cx="60" cy="60" r="44" fill="rgba(251,191,36,0.16)" stroke="#fbbf24" stroke-width="3"/>
-      <polygon points="60,10 69,48 108,60 69,72 60,110 51,72 12,60 51,48" fill="none" stroke="#fef08a" stroke-width="2.5"/>
-    </svg>
-  `;
-  getVfxLayer().appendChild(burst);
-
-  const bAnim = burst.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(0.4) rotate(-25deg)', opacity: 0 },
-      { transform: 'translate(-50%, -50%) scale(1.1) rotate(12deg)', opacity: 1, offset: 0.38 },
-      { transform: 'translate(-50%, -50%) scale(1.4) rotate(35deg)', opacity: 0 }
-    ],
-    { duration: 480, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(burst, bAnim, 480 + delay);
+  scheduleVfxTimer(() => {
+    vfx3d.playSummonSlam3d(cx, cy, '#fbbf24');
+  }, delay);
 
   if (cardEl && (!frameBudget || !frameBudget.animatedEls.has(cardEl))) {
     frameBudget?.animatedEls.add(cardEl);
@@ -913,30 +862,14 @@ function spawnPileActivationCutin(pileRect, cardMeta, chainLink, delay = 0, fram
   attachVfxElement(cutin, anim, 640 + delay);
 }
 
-function spawnSummonBurst(rect, card, delay = 0, frameBudget = null) {
+function spawnSummonBurst(rect, card, delay = 0, _frameBudget = null) {
   if (!isValidRect(rect) || prefersReducedMotion()) return;
   const theme = getFrameSummonTheme(card);
-
-  const ring = document.createElement('div');
-  ring.className = 'vfx-summon-ring';
-  ring.style.left = `${rect.left + rect.width / 2}px`;
-  ring.style.top = `${rect.top + rect.height / 2}px`;
-  ring.style.setProperty('--vfx-color', theme.color);
-  ring.style.setProperty('--vfx-glow', theme.glow);
-  getVfxLayer().appendChild(ring);
-
-  const anim = ring.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(0.45)', opacity: 0.95 },
-      { transform: 'translate(-50%, -50%) scale(1.6)', opacity: 0 }
-    ],
-    { duration: 480, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(ring, anim, 480 + delay);
-
-  if (card?.zone === 'MMZ' || card?.zone === 'EMZ' || card?.zone === 'FIELD' || !card?.zone) {
-    spawnCallout(rect, theme.label, theme.color, delay + 30, frameBudget);
-  }
+  const c = rectCenter(rect);
+  if (!c) return;
+  scheduleVfxTimer(() => {
+    vfx3d.playSummonSlam3d(c.x, c.y, theme.color);
+  }, delay);
 }
 
 function spawnCardSendGhost(cardInfo, prevRect, targetRect, cardDef, delay = 0, frameBudget = null) {
@@ -1138,6 +1071,7 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
     if (ev.type === 'DRAW') {
       const isSelfDraw = ev.controller === myIdx;
       const drawCount = Math.max(1, ev.count || 1);
+      scheduleVfxTimer(() => sfx.playCardDraw(isSelfDraw ? prev.piles.selfDeck : prev.piles.oppDeck), delay);
       if (isSelfDraw) {
         const deckOrigin = prev.piles.selfDeck;
         const startIdx = Math.max(0, me.hand.length - drawCount);
@@ -1316,15 +1250,18 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
       if (isFieldSlot) {
         const cardEl = resolveLiveCardEl(ev.controller, ev.zone, ev.index, myIdx);
         const rect = resolveLiveRect({ controller: ev.controller, zone: ev.zone, index: ev.index }, prev, myIdx);
+        scheduleVfxTimer(() => sfx.playChainAlert(ev.chainLink || 1, rect), delay);
         if (ev.meta?.kind === 'SPELL') {
           if (!fieldActivatedZones.has(zoneKey)) {
             fieldActivatedZones.add(zoneKey);
             spawnSpellActivationVfx(rect, ev.meta, cardEl, cardEl ? null : destGy, delay, frameBudget);
+            scheduleVfxTimer(() => sfx.playSpellActivate(rect), delay + 20);
           }
         } else if (ev.meta?.kind === 'TRAP') {
           if (!fieldActivatedZones.has(zoneKey)) {
             fieldActivatedZones.add(zoneKey);
             spawnTrapFlipVfx(rect, ev.meta, cardEl, cardEl ? null : destGy, delay, frameBudget);
+            scheduleVfxTimer(() => sfx.playTrapActivate(rect), delay + 20);
           }
         } else if (!fieldActivatedZones.has(zoneKey)) {
           fieldActivatedZones.add(zoneKey);
@@ -1334,10 +1271,10 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
             cardEl.animate(
               [
                 { translate: '0px 0px', scale: '1' },
-                { translate: '0px -6px', scale: '1.14', offset: 0.42 },
+                { translate: '0px -8px', scale: '1.16', offset: 0.42 },
                 { translate: '0px 0px', scale: '1' }
               ],
-              { duration: 340, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+              { duration: 420, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
             );
           }
         }
@@ -1345,6 +1282,7 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
         // Activated in Hand, GY, Banished, Extra, or Deck -> crisp Cut-In ghost above that zone
         const pileRect = resolveLiveRect({ controller: ev.controller, zone: ev.zone, index: ev.index }, prev, myIdx)
           || resolvePrevRect({ controller: ev.controller, zone: ev.zone, index: ev.index }, prev, myIdx);
+        scheduleVfxTimer(() => sfx.playChainAlert(ev.chainLink || 1, pileRect), delay);
         spawnPileActivationCutin(pileRect, ev.meta, ev.chainLink, delay, frameBudget);
       }
       stepOrder++;
@@ -1402,7 +1340,17 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
         }
       } else if (to.zone === 'GY' || to.zone === 'BANISHED' || to.zone === 'EXTRA' || to.zone === 'DECK') {
         const isFromVisibleOrSelf = from.zone !== 'DECK' && from.zone !== 'EXTRA';
+        const isFromField = from.zone === 'MMZ' || from.zone === 'EMZ' || from.zone === 'STZ' || from.zone === 'FIELD';
         const toRect = resolveLiveRect(to, prev, myIdx);
+        if (isFromField && fromRect && (to.zone === 'GY' || to.zone === 'BANISHED')) {
+          const fc = rectCenter(fromRect);
+          if (fc) {
+            scheduleVfxTimer(() => {
+              vfx3d.playShatter3d(fc.x, fc.y, to.zone === 'BANISHED' ? '#a855f7' : '#fb7185');
+              sfx.playDestroy(fromRect);
+            }, delay);
+          }
+        }
         if (isFromVisibleOrSelf && fromRect && toRect) {
           const prevZoneEntry = prev.zones.get(`${from.controller}:${from.zone}:${from.index}`);
           spawnCardSendGhost(prevZoneEntry, fromRect, toRect, ev.meta, delay, frameBudget);
@@ -1781,6 +1729,7 @@ export function enqueueTurnChangeBanners(prevState, newState, myIdx, opts = {}) 
   );
 
   if (shouldAnnouncePhase) {
+    sfx.playPhaseChange();
     const phaseKey = `phase:${newState.duelId || 'duel'}:${newState.turnCount}:${newState.turnPlayer}:${newState.phase}`;
     if (!turnBannerState.seenKeys.has(phaseKey)) {
       turnBannerState.seenKeys.add(phaseKey);
@@ -1827,6 +1776,24 @@ export function playBoardDiffAnimations(prev, newState, myIdx) {
     playLegacyBoardDiffAnimations(prev, newState, myIdx);
   } else if (freshOcgEvents.length > 0 && Number(newState.eventSeq || 0) > prevSeq) {
     playEventDrivenAnimations(prev, newState, myIdx, freshOcgEvents);
+  }
+
+  // 2b. Newly negated field card SFX + shatter cue
+  if (prev.negatedIds) {
+    for (const p of [me, opp]) {
+      const fieldArr = [...(p?.mmz || []), ...(p?.stz || []), ...(p?.emzSlots || []), p?.emz, p?.fieldSpell];
+      for (const fc of fieldArr) {
+        if (fc?.effectsNegated && fc.instanceId && !prev.negatedIds.has(fc.instanceId)) {
+          const el = document.querySelector(`.duel-card[data-instance-id="${fc.instanceId}"]`);
+          const rect = getRectIfVisible(el);
+          if (rect) {
+            const c = rectCenter(rect);
+            if (c) vfx3d.playShatter3d(c.x, c.y, '#fb7185');
+            sfx.playNegate(rect);
+          }
+        }
+      }
+    }
   }
 
   // 3. Battle Attack Lunge & Slash VFX
