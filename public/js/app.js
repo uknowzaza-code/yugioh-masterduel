@@ -60,7 +60,8 @@ import {
   playBoardDiffAnimations,
   enqueueTurnChangeBanners,
   resetTurnChangeBannerQueue,
-  clearDuelVfxLayer
+  clearDuelVfxLayer,
+  isBossMonster
 } from '/js/cardAnimations.js';
 import {
   enableCardDragToPlay,
@@ -1748,7 +1749,7 @@ function launchSandboxAfterRps(ctx, firstSeat = 0) {
 
   switchScreen('screen-duel');
   syncLocalEngineToUI();
-  sfx.playSummon();
+  sfx.playDuelStart();
 }
 
 function handleRpsMoveAction(move) {
@@ -1770,7 +1771,7 @@ function handleRpsMoveAction(move) {
       return;
     }
     if (res.winnerSeat === 0) {
-      sfx.playSummon();
+      sfx.playDuelStart();
       openOrUpdateRpsDialog();
       return;
     }
@@ -1805,7 +1806,7 @@ function handleRpsMoveAction(move) {
       openOrUpdateRpsDialog();
       return;
     }
-    sfx.playSummon();
+    sfx.playDuelStart();
     openOrUpdateRpsDialog();
   }
 }
@@ -2345,7 +2346,7 @@ function applyDuelStateSync(payload) {
     closeRpsDialogCleanly();
     if (!document.getElementById('screen-duel')?.classList.contains('active')) {
       switchScreen('screen-duel');
-      sfx.playSummon();
+      sfx.playDuelStart();
     }
   }
   // Never pop an interactive OCG prompt modal during intermediate AI step playback
@@ -2567,6 +2568,74 @@ function ensureLingeringHud() {
   return appState.lingeringHud;
 }
 
+const lpOdometerState = new Map();
+
+function syncLpDisplay(valId, fillId, meterId, wrapperId, targetLp, immediate = false) {
+  const valEl = document.getElementById(valId);
+  const fillEl = document.getElementById(fillId);
+  const meterEl = document.getElementById(meterId);
+  const wrapperEl = document.getElementById(wrapperId);
+  const clampedTarget = Math.max(0, Math.round(Number(targetLp) || 0));
+
+  const pct = Math.max(0, Math.min(1, clampedTarget / 8000));
+  if (fillEl) {
+    fillEl.style.transform = `scaleX(${pct.toFixed(4)})`;
+  }
+  if (meterEl) {
+    meterEl.setAttribute('aria-valuenow', String(clampedTarget));
+    meterEl.setAttribute('aria-valuemax', String(Math.max(8000, clampedTarget)));
+  }
+  if (wrapperEl) {
+    wrapperEl.classList.toggle('lp-critical', clampedTarget > 0 && clampedTarget <= 2000);
+    wrapperEl.classList.toggle('lp-warning', clampedTarget > 2000 && clampedTarget <= 4000);
+    wrapperEl.classList.toggle('lp-overheal', clampedTarget > 8000);
+  }
+
+  if (!valEl) return;
+  const entry = lpOdometerState.get(valId) || { current: clampedTarget, target: clampedTarget, rafId: null };
+  const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+  // Let an in-flight odometer smoothly finish if re-rendered with the same target LP
+  if (entry.rafId !== null && entry.target === clampedTarget && !immediate && !reducedMotion) {
+    return;
+  }
+
+  if (entry.rafId !== null) {
+    cancelAnimationFrame(entry.rafId);
+    entry.rafId = null;
+  }
+
+  const fromVal = Number.isFinite(entry.current) ? entry.current : clampedTarget;
+  if (immediate || reducedMotion || fromVal === clampedTarget) {
+    entry.current = clampedTarget;
+    entry.target = clampedTarget;
+    lpOdometerState.set(valId, entry);
+    const nextText = String(clampedTarget);
+    if (valEl.textContent !== nextText) valEl.textContent = nextText;
+    return;
+  }
+
+  const startTs = performance.now();
+  const durationMs = Math.min(420, Math.max(220, Math.abs(clampedTarget - fromVal) * 0.08));
+  entry.target = clampedTarget;
+  const step = (now) => {
+    const t = Math.min(1, (now - startTs) / durationMs);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const cur = Math.round(fromVal + (clampedTarget - fromVal) * eased);
+    entry.current = cur;
+    valEl.textContent = String(cur);
+    if (t < 1) {
+      entry.rafId = requestAnimationFrame(step);
+    } else {
+      entry.current = clampedTarget;
+      entry.rafId = null;
+      valEl.textContent = String(clampedTarget);
+    }
+  };
+  entry.rafId = requestAnimationFrame(step);
+  lpOdometerState.set(valId, entry);
+}
+
 function renderDuelScreen(renderOpts = {}) {
   const state = appState.currentState;
   if (!state) return;
@@ -2644,14 +2713,15 @@ function renderDuelScreen(renderOpts = {}) {
     const next = String(val);
     if (el && el.textContent !== next) el.textContent = next;
   };
+  const isFreshDuelView = !appState.lastRenderedState || appState.lastRenderedState.duelId !== state.duelId;
   setTextIfChanged('self-name', me.name);
-  setTextIfChanged('self-lp-value', me.lp);
+  syncLpDisplay('self-lp-value', 'self-lp-fill', 'self-lp-meter', 'self-lp-wrapper', me.lp, isFreshDuelView);
 
-  // Drive adaptive duel BGM tension from LP pressure and active 2500+ ATK bosses
+  // Drive adaptive duel BGM tension from LP pressure and active Boss Monsters on field
   const minLp = Math.min(me.lp ?? 8000, opp.lp ?? 8000);
   const lpTension = minLp <= 2000 ? 0.85 : minLp <= 4000 ? 0.5 : 0.15;
-  const hasBossOnField = [...(me.mmz || []), ...(opp.mmz || []), ...(state.emz || [])]
-    .some((c) => c && !c.isFaceDown && Number(c.atk) >= 2500);
+  const hasBossOnField = [...(me.mmz || []), ...(opp.mmz || []), ...(state.emz || []), me.emz, opp.emz]
+    .some((c) => c && !c.isFaceDown && (isBossMonster(c) || Number(c.currentAtk ?? c.atk) >= 2500));
   sfx.setDuelTension(Math.min(1, lpTension + (hasBossOnField ? 0.25 : 0)));
   setTextIfChanged('self-deck-count', me.deck.length);
   setTextIfChanged('self-gy-count', me.gy.length);
@@ -2659,7 +2729,7 @@ function renderDuelScreen(renderOpts = {}) {
   setTextIfChanged('self-extra-count', me.extra.length);
 
   setTextIfChanged('opp-name', opp.name);
-  setTextIfChanged('opp-lp-value', opp.lp);
+  syncLpDisplay('opp-lp-value', 'opp-lp-fill', 'opp-lp-meter', 'opp-lp-wrapper', opp.lp, isFreshDuelView);
   setTextIfChanged('opp-deck-count', opp.deck.length);
   setTextIfChanged('opp-extra-count', opp.extra.length);
   renderChainStackOverlay(state.chainStack || [], myIdx);
@@ -3302,6 +3372,8 @@ function createCardElement(card, options = {}) {
     ? `<div class="chain-link-badge" title="Chain Link ${resolvedChainLink}" aria-label="Chain Link ${resolvedChainLink}">${iconSvg('chain', 'chain-link-icon')}<span class="chain-link-num">${resolvedChainLink}</span></div>`
     : '';
 
+  const isExtraFrame = card.frame === 'FUSION' || card.frame === 'SYNCHRO' || card.frame === 'XYZ' || card.frame === 'LINK';
+  const isFaceUpBoss = !isFaceDown && !isSetOwn && isBossMonster(card);
   el.className = [
     'duel-card',
     frameClass,
@@ -3309,6 +3381,8 @@ function createCardElement(card, options = {}) {
     isDef ? 'def-position' : '',
     (isFaceDown || isSetOwn) && isFaceDown ? 'face-down' : '',
     !isFaceDown && isSetOwn ? 'set-own' : '',
+    isExtraFrame && !isFaceDown ? 'is-extra-card' : '',
+    isFaceUpBoss ? 'is-boss-card' : '',
     resolvedChainLink ? 'in-chain' : '',
     isPlayable ? 'playable-glow' : '',
     isActivatable ? 'activatable-aura' : '',
@@ -3326,8 +3400,18 @@ function createCardElement(card, options = {}) {
   const rankOrLv = cardKind === 'MONSTER'
     ? (card.frame === 'XYZ' ? `R${card.rank ?? '?'}` : card.frame === 'LINK' ? `L${card.linkRating ?? '?'}` : `★${card.currentLevel ?? card.level ?? '?'}`)
     : (cardKind === 'SPELL' ? '魔' : '罠');
+  const baseAtk = Number(card.atk);
+  const currAtk = Number(card.currentAtk ?? card.atk ?? 0);
+  const baseDef = Number(card.def);
+  const currDef = Number(card.currentDef ?? card.def ?? 0);
+  const atkModClass = Number.isFinite(baseAtk) && baseAtk >= 0 && currAtk !== baseAtk
+    ? (currAtk > baseAtk ? ' stat-buffed' : ' stat-debuffed')
+    : '';
+  const defModClass = card.frame !== 'LINK' && Number.isFinite(baseDef) && baseDef >= 0 && currDef !== baseDef
+    ? (currDef > baseDef ? ' stat-buffed' : ' stat-debuffed')
+    : '';
   const statsHtml = cardKind === 'MONSTER'
-    ? `<span class="atk-stat">${card.currentAtk ?? card.atk ?? 0}</span><span class="stat-sep">/</span><span class="def-stat">${card.frame === 'LINK' ? `L-${card.linkRating ?? 1}` : (card.currentDef ?? card.def ?? 0)}</span>`
+    ? `<span class="atk-stat${atkModClass}">${card.currentAtk ?? card.atk ?? 0}</span><span class="stat-sep">/</span><span class="def-stat${defModClass}">${card.frame === 'LINK' ? `L-${card.linkRating ?? 1}` : (card.currentDef ?? card.def ?? 0)}</span>`
     : `<span class="spell-trap-tag">${cardKind}</span>`;
 
   const standupAccentMap = {
@@ -3340,17 +3424,19 @@ function createCardElement(card, options = {}) {
     TRAP: '#ec4899'
   };
   const standupAccent = standupAccentMap[card.frame] || standupAccentMap[cardKind] || '#f5c542';
+  const isStandupDef = cardKind === 'MONSTER' && isDef && card.frame !== 'LINK';
   const standupStatText = cardKind === 'MONSTER'
-    ? (isDef && card.frame !== 'LINK'
+    ? (isStandupDef
       ? `DEF ${card.currentDef ?? card.def ?? 0}`
       : `ATK ${card.currentAtk ?? card.atk ?? 0}`)
     : cardKind;
+  const standupModClass = cardKind === 'MONSTER' ? (isStandupDef ? defModClass : atkModClass) : '';
   const shouldRenderStandup = cardKind === 'MONSTER' && (card.zone === 'MMZ' || card.zone === 'EMZ') && !isFaceDown && !isSetOwn;
   const standupPanelHtml = shouldRenderStandup
     ? `<div class="card-3d-standup-panel" style="--standup-accent:${standupAccent}" aria-hidden="true">
         <div class="card-3d-standup-holo">
           <img class="card-3d-standup-art" src="${getCardArtUrl(card)}" alt="" draggable="false" loading="lazy" decoding="async" />
-          <div class="card-3d-standup-plate">${escapeHtml(standupStatText)}</div>
+          <div class="card-3d-standup-plate${standupModClass}">${escapeHtml(standupStatText)}</div>
         </div>
       </div>`
     : '';
@@ -4330,9 +4416,7 @@ function showMobileCardDetail(card) {
        <span class="stat-chip">${escapeHtml(lang === 'en' ? 'Type' : 'เผ่า')}: ${escapeHtml(resolved.race)}</span>
        <span class="stat-chip" style="border-color:${escapeHtml(attrMeta.bg)}">${escapeHtml(attrMeta.badge)} ${escapeHtml(lang === 'en' ? attrMeta.nameEn : attrMeta.nameTh)}</span>`
     : `<span class="stat-chip">${escapeHtml(attrMeta.badge)} ${escapeHtml(badge)}</span>`;
-  const summonText = lang === 'en'
-    ? (resolved.summonMaterials?.description || resolved.summonMaterials?.descriptionTh || '')
-    : (resolved.summonMaterials?.descriptionTh || resolved.summonMaterials?.description || '');
+  const summonText = getLocalizedSummonMaterialsText(resolved, lang);
   const descMain = getLocalizedCardDesc(resolved, lang) || '';
 
   overlay.innerHTML = `
@@ -4431,6 +4515,143 @@ function syncAllPeekButtons() {
   if (fieldBanner && fieldPeekBtn) syncChainPeekButton(fieldBanner, fieldPeekBtn);
 }
 
+function getLocalizedSummonMaterialsText(resolved, lang) {
+  if (!resolved?.summonMaterials) return '';
+  if (lang === 'en') {
+    if (resolved.summonMaterials.description) return resolved.summonMaterials.description;
+    if (['FUSION', 'SYNCHRO', 'XYZ', 'LINK'].includes(resolved.frame) && resolved.description) {
+      const firstLine = String(resolved.description).split(/\r?\n/)[0].trim();
+      if (firstLine && firstLine.length <= 120) return firstLine;
+    }
+    return '';
+  }
+  return resolved.summonMaterials.descriptionTh || resolved.summonMaterials.description || '';
+}
+
+function buildInspectorActivationHintHtml(card, lang) {
+  const state = appState.currentState;
+  const myIdx = appState.myPlayerIndex;
+  if (!state || state.winner || !card?.instanceId) return '';
+
+  const me = state.players?.[myIdx];
+  if (!me) return '';
+
+  const matchId = (c) => c && c.instanceId === card.instanceId;
+  let zone = null;
+  if ((me.hand || []).some(matchId)) zone = 'hand';
+  else if ((me.mmz || []).some(matchId) || matchId(me.emz) || (me.emzSlots || []).some(matchId)) zone = 'mmz';
+  else if ((me.stz || []).some(matchId)) zone = 'stz';
+  else if (matchId(me.fieldSpell)) zone = 'fieldSpell';
+  else if ((me.gy || []).some(matchId)) zone = 'gy';
+  else if ((me.banished || []).some(matchId)) zone = 'banished';
+  else if ((me.extra || []).some(matchId)) zone = 'extra';
+
+  if (!zone) return '';
+
+  const legal = appState.legalActions || {};
+  const actions = [
+    ...(legal.handActions?.[card.instanceId] || []),
+    ...(legal.fieldActions?.[card.instanceId] || []),
+    ...(legal.gyActions?.[card.instanceId] || []),
+    ...(legal.banishedActions?.[card.instanceId] || []),
+    ...(legal.extraActions?.[card.instanceId] || [])
+  ];
+  const chainMatch = (state.pendingChainPrompt?.respondableCards || []).some(
+    (rc) => rc?.instanceId === card.instanceId
+  );
+
+  if (actions.length > 0 || chainMatch) {
+    const labels = actions
+      .map((a) => (lang === 'en' ? a.label : a.labelTh || a.label))
+      .filter(Boolean);
+    const uniqueLabels = [...new Set(labels)];
+    const title = lang === 'en'
+      ? 'Available Now — Click this card to act'
+      : 'พร้อมใช้งาน — คลิกการ์ดเพื่อใช้งาน';
+    const detail = uniqueLabels.length
+      ? uniqueLabels.join(' • ')
+      : (lang === 'en' ? 'Can respond in Chain' : 'สามารถใช้ตอบโต้ใน Chain ได้');
+    return `
+      <div class="inspected-status-box is-ready">
+        <div class="inspected-status-head">${escapeHtml(title)}</div>
+        <div class="inspected-status-body">${escapeHtml(detail)}</div>
+      </div>`;
+  }
+
+  if (card.frame === 'NORMAL' && !card.isPendulum && zone !== 'hand') {
+    return '';
+  }
+
+  const reasons = [];
+  if (state.turnPlayer !== myIdx && !state.pendingChainPrompt) {
+    reasons.push(
+      lang === 'en'
+        ? 'It is the opponent\'s turn — Ignition & Normal Spell effects only activate during your Main Phase (Quick Effects / Traps need a response window).'
+        : 'ขณะนี้เป็นเทิร์นฝ่ายตรงข้าม — เอฟเฟกต์ปกติและเวทปกติใช้ได้เฉพาะ Main Phase ของคุณ (Quick Effect / กับดักต้องรอจังหวะตอบโต้)'
+    );
+  } else if (state.turnPlayer === myIdx && !['MP1', 'MP2'].includes(state.phase)) {
+    reasons.push(
+      lang === 'en'
+        ? `Current phase is ${state.phase || 'N/A'} — Ignition, Normal Summon, and Normal Spell effects require Main Phase 1 or 2.`
+        : `ตอนนี้อยู่ในเฟส ${state.phase || 'N/A'} — เอฟเฟกต์ปกติ, อัญเชิญปกติ และเวทปกติต้องใช้ใน Main Phase 1 หรือ 2`
+    );
+  }
+
+  if (zone === 'hand' && card.kind === 'MONSTER' && (me.mmz || []).filter(Boolean).length >= 5) {
+    reasons.push(
+      lang === 'en'
+        ? 'All 5 Main Monster Zones are currently occupied.'
+        : 'ช่องมอนสเตอร์หลักทั้ง 5 ช่องเต็มแล้ว'
+    );
+  }
+
+  if (zone === 'hand' && (card.kind === 'SPELL' || card.kind === 'TRAP') && card.subtype !== 'FIELD' && (me.stz || []).filter(Boolean).length >= 5) {
+    reasons.push(
+      lang === 'en'
+        ? 'All 5 Spell & Trap Zones are currently occupied.'
+        : 'ช่องเวท/กับดักทั้ง 5 ช่องเต็มแล้ว'
+    );
+  }
+
+  const desc = String(card.description || '');
+  if (/from your Deck/i.test(desc) && (zone === 'hand' || zone === 'mmz' || zone === 'stz' || zone === 'fieldSpell')) {
+    reasons.push(
+      lang === 'en'
+        ? 'Check cost/targets: requires a valid target still inside your Deck (not already in hand/GY), and an unused once-per-turn limit.'
+        : 'ตรวจสอบเงื่อนไข/ค่าใช้จ่าย: ต้องมีเป้าหมายที่ถูกต้องเหลืออยู่ในเด็ค (ไม่ได้จั่วขึ้นมือหรืออยู่ในสุสานหมดแล้ว) และยังไม่ติดลิมิตเทิร์นละครั้ง'
+    );
+  }
+  if (zone === 'hand' && /from your GY|in your GY/i.test(desc) && /Quick Effect/i.test(desc)) {
+    reasons.push(
+      lang === 'en'
+        ? 'Its Quick Effect activates from the GY (not the hand).'
+        : 'Quick Effect ของการ์ดนี้ต้องเปิดใช้งานจากในสุสาน (ไม่ใช่บนมือ)'
+    );
+  }
+  if (zone === 'extra') {
+    reasons.push(
+      lang === 'en'
+        ? 'Extra Deck summon requirements/materials or available Monster Zone are not currently met.'
+        : 'เงื่อนไข/วัตถุดิบอัญเชิญจาก Extra Deck หรือช่องมอนสเตอร์ที่รองรับยังไม่ครบถ้วนในขณะนี้'
+    );
+  }
+
+  if (reasons.length === 0) {
+    reasons.push(
+      lang === 'en'
+        ? 'Activation condition, cost, target requirement, or once-per-turn limit is not currently met.'
+        : 'เงื่อนไขการเปิดใช้, ค่าใช้จ่าย, เป้าหมาย หรือข้อจำกัดเทิร์นละครั้งยังไม่ครบถ้วนในขณะนี้'
+    );
+  }
+
+  const head = lang === 'en' ? 'Cannot Activate Right Now' : 'ยังไม่สามารถใช้งานได้ในขณะนี้';
+  return `
+    <div class="inspected-status-box is-blocked">
+      <div class="inspected-status-head">${escapeHtml(head)}</div>
+      <div class="inspected-status-body">${reasons.map((r) => `<div>• ${escapeHtml(r)}</div>`).join('')}</div>
+    </div>`;
+}
+
 function inspectCard(card) {
   if (!card) return;
   const resolved = normalizeCardForInspector(card) || card;
@@ -4478,9 +4699,13 @@ function inspectCard(card) {
         </div>
       </div>
       <div class="inspected-stats-badges">${statsLine}</div>
-      ${(lang === 'en' ? (resolved.summonMaterials?.description || resolved.summonMaterials?.descriptionTh) : resolved.summonMaterials?.descriptionTh)
-        ? `<div class="inspected-summon-box"><strong>${escapeHtml(t(lang, 'summonCond'))}</strong> ${escapeHtml(lang === 'en' ? (resolved.summonMaterials.description || resolved.summonMaterials.descriptionTh) : resolved.summonMaterials.descriptionTh)}</div>`
-        : ''}
+      ${buildInspectorActivationHintHtml(resolved, lang)}
+      ${(() => {
+        const summonMatText = getLocalizedSummonMaterialsText(resolved, lang);
+        return summonMatText
+          ? `<div class="inspected-summon-box"><strong>${escapeHtml(t(lang, 'summonCond'))}</strong> ${escapeHtml(summonMatText)}</div>`
+          : '';
+      })()}
       <div class="inspected-desc-box">
         <div class="inspected-desc-head">${escapeHtml(t(lang, 'effectHeader'))}</div>
         <div id="inspected-desc-main">${escapeHtml(getLocalizedCardDesc(resolved, lang))}</div>
@@ -6255,6 +6480,13 @@ function renderChainStackOverlay(chainStack, myIdx) {
   header.innerHTML = `${iconSvg('chain')}<span>CHAIN (${chainStack.length})</span>`;
   container.appendChild(header);
 
+  if (chainStack.length >= 2) {
+    const lifoHint = document.createElement('div');
+    lifoHint.className = 'chain-stack-lifo-hint';
+    lifoHint.textContent = appState.lang === 'en' ? '↑ Resolves 1st' : '↑ คลี่คลายก่อน';
+    container.appendChild(lifoHint);
+  }
+
   const listEl = document.createElement('div');
   listEl.className = 'chain-stack-list';
 
@@ -7468,13 +7700,21 @@ window.addEventListener('DOMContentLoaded', () => {
   const duelScreenEl = document.getElementById('screen-duel');
   if (duelScreenEl && window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches) {
     let lastTiltedCard = null;
-    duelScreenEl.addEventListener('pointermove', (ev) => {
-      if (!document.body.classList.contains('duel-3d-enabled')) return;
-      const card = ev.target?.closest?.('.duel-card:not(.is-face-down)');
-      if (lastTiltedCard && lastTiltedCard !== card) {
+    const clearFoilCard = () => {
+      if (lastTiltedCard) {
         lastTiltedCard.style.removeProperty('--foil-x');
         lastTiltedCard.style.removeProperty('--foil-y');
         lastTiltedCard = null;
+      }
+    };
+    duelScreenEl.addEventListener('pointermove', (ev) => {
+      if (!document.body.classList.contains('duel-3d-enabled')) {
+        clearFoilCard();
+        return;
+      }
+      const card = ev.target?.closest?.('.duel-card:not(.face-down)');
+      if (lastTiltedCard && lastTiltedCard !== card) {
+        clearFoilCard();
       }
       if (!card) return;
       const r = card.getBoundingClientRect();
@@ -7485,6 +7725,7 @@ window.addEventListener('DOMContentLoaded', () => {
       card.style.setProperty('--foil-y', `${py.toFixed(1)}%`);
       lastTiltedCard = card;
     }, { passive: true });
+    duelScreenEl.addEventListener('pointerleave', clearFoilCard, { passive: true });
   }
 
   // Smooth horizontal mouse-wheel scrolling when holding 7-20+ cards on Desktop

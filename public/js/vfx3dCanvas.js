@@ -496,6 +496,92 @@ class Vfx3dCanvasEngine {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
+    } else if (fx.type === 'pendulumArcs') {
+      // Twin parabolic Pendulum scale light arcs converging into a prismatic burst
+      const alpha = t < 0.25 ? t / 0.25 : fadeOut / 0.75;
+      const headT = easeOutCubic(Math.min(1, t * 1.45));
+      const tailT = Math.max(0, headT - 0.55);
+      const pts = fx.points;
+      const colors = ['#34d399', '#38bdf8'];
+      pts.forEach((pt, idx) => {
+        const mx = (pt.x + fx.cx) * 0.5;
+        const my = Math.max(18, Math.min(pt.y, fx.cy) - 86);
+        const evalArc = (u) => ({
+          x: (1 - u) * (1 - u) * pt.x + 2 * (1 - u) * u * mx + u * u * fx.cx,
+          y: (1 - u) * (1 - u) * pt.y + 2 * (1 - u) * u * my + u * u * fx.cy
+        });
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.92;
+        ctx.strokeStyle = colors[idx % 2];
+        ctx.lineWidth = 4.2 * (1 - t * 0.45);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        const steps = 14;
+        for (let s = 0; s <= steps; s++) {
+          const u = tailT + (headT - tailT) * (s / steps);
+          const p = evalArc(u);
+          if (s === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+        const head = evalArc(headT);
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, 4.8 * (1 - t * 0.4), 0, TWO_PI);
+        ctx.fill();
+        ctx.restore();
+      });
+      if (t >= 0.45) {
+        const bt = (t - 0.45) / 0.55;
+        const br = 18 + easeOutCubic(bt) * 82;
+        this._drawTilted3dRing(ctx, fx.cx, fx.cy, br, 0.9, bt * 3.2, 0, '#2dd4bf', 3.0 * (1 - bt), (1 - bt) * 0.88);
+        this._drawTilted3dRing(ctx, fx.cx, fx.cy, br * 0.72, 0.9, -bt * 4.4, 0, '#facc15', 2.0 * (1 - bt), (1 - bt) * 0.75);
+      }
+    } else if (fx.type === 'chainRipple') {
+      // Escalating Chain Link 3D concentric pulse rings
+      const rings = Math.min(3, 1 + Math.floor((fx.chainLink - 1) / 2));
+      const baseMax = 56 + Math.min(40, (fx.chainLink - 1) * 7);
+      for (let i = 0; i < rings; i++) {
+        const localT = Math.max(0, Math.min(1, t * 1.2 - i * 0.14));
+        if (localT <= 0 || localT >= 1) continue;
+        const r = 16 + easeOutExpo(localT) * (baseMax - i * 10);
+        const col = i === 0 ? (fx.chainLink >= 3 ? '#facc15' : '#38bdf8') : '#ffffff';
+        this._drawTilted3dRing(
+          ctx, fx.cx, fx.cy, r, 0.88,
+          (i % 2 === 0 ? 1 : -1) * localT * 3.5, 0,
+          col, (2.8 - i * 0.5) * (1 - localT) + 0.5, (1 - localT) * 0.92,
+          i === 0 ? [10, 4] : null
+        );
+      }
+    } else if (fx.type === 'attackBeam') {
+      // Directional strike trajectory leading into battle impact
+      const headT = easeOutExpo(Math.min(1, t * 1.8));
+      const tailT = Math.max(0, headT - 0.52);
+      const alpha = t < 0.35 ? t / 0.35 : (1 - t) / 0.65;
+      const sx = fx.x1 + (fx.x2 - fx.x1) * tailT;
+      const sy = fx.y1 + (fx.y2 - fx.y1) * tailT;
+      const ex = fx.x1 + (fx.x2 - fx.x1) * headT;
+      const ey = fx.y1 + (fx.y2 - fx.y1) * headT;
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.9;
+      const grad = ctx.createLinearGradient(sx, sy, ex, ey);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.65, fx.isDirect ? '#fb7185' : '#facc15');
+      grad.addColorStop(1, '#ffffff');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = fx.isDirect ? 6 : 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.restore();
+    } else if (fx.type === 'banishVortex') {
+      // Dimensional rift collapsing inward with violet/cyan energy rings
+      const shrink = 1 - easeOutCubic(t) * 0.78;
+      const alpha = t < 0.25 ? t / 0.25 : fadeOut / 0.75;
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, 62 * shrink, 0.92, -t * 9, 0, '#a855f7', 3.0 * alpha, alpha * 0.9, [8, 5]);
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, 42 * shrink, 0.74, t * 11, 0, '#38bdf8', 2.2 * alpha, alpha * 0.85);
     }
   }
 
@@ -558,11 +644,56 @@ class Vfx3dCanvasEngine {
     this._wake();
   }
 
+  playTribute3d(materialPoints = [], cx, cy, color = '#facc15') {
+    if (prefersReducedMotion()) return;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    this._spawnMaterialTrails(materialPoints, cx, cy, color);
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 86, color, age: 0, life: 0.78 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 56, color: '#ffffff', age: -0.08, life: 0.56 });
+    this._spawnBurst3d(cx, cy, 24, color, { speed: 220, size: 3.4, life: 0.76, shape: 'spark' });
+    this._wake();
+  }
+
   playPendulum3d(scalePoints = [], cx, cy) {
     if (prefersReducedMotion()) return;
-    this._spawnMaterialTrails(scalePoints, cx, cy, '#2dd4bf');
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 88, color: '#2dd4bf', age: 0, life: 0.86 });
-    this._spawnBurst3d(cx, cy, 28, '#2dd4bf', { speed: 230, size: 3.4, life: 0.82 });
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const vw = this.width || (typeof window !== 'undefined' ? window.innerWidth : 1280) || 1280;
+    const vh = this.height || (typeof window !== 'undefined' ? window.innerHeight : 720) || 720;
+    const validPts = Array.isArray(scalePoints)
+      ? scalePoints.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+      : [];
+    const spread = Math.min(120, Math.max(48, vw * 0.28));
+    const fallbackY = Math.min(vh - 18, Math.max(24, cy + 54));
+    const arcPoints = validPts.length >= 2
+      ? validPts.slice(0, 2)
+      : [
+          { x: Math.max(16, cx - spread), y: fallbackY },
+          { x: Math.min(vw - 16, cx + spread), y: fallbackY }
+        ];
+    this.effects.push({ type: 'pendulumArcs', points: arcPoints, cx, cy, age: 0, life: 0.92 });
+    this._spawnBurst3d(cx, cy, 22, '#2dd4bf', { speed: 230, size: 3.4, life: 0.82 });
+    this._spawnBurst3d(cx, cy, 14, '#facc15', { speed: 190, size: 2.6, life: 0.72, shape: 'spark' });
+    this._wake();
+  }
+
+  playChainLink3d(cx, cy, chainLink = 1) {
+    if (prefersReducedMotion()) return;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const link = Math.max(1, Number(chainLink) || 1);
+    this.effects.push({ type: 'chainRipple', cx, cy, chainLink: link, age: 0, life: 0.58 });
+    this._spawnBurst3d(cx, cy, Math.min(24, 10 + link * 3), link >= 3 ? '#facc15' : '#38bdf8', {
+      speed: 170 + link * 16,
+      size: 2.8,
+      life: 0.52,
+      shape: 'spark'
+    });
+    this._wake();
+  }
+
+  playAttackBeam3d(x1, y1, x2, y2, isDirect = false) {
+    if (prefersReducedMotion()) return;
+    if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) return;
+    this.effects.push({ type: 'attackBeam', x1, y1, x2, y2, isDirect, age: 0, life: 0.28 });
     this._wake();
   }
 
@@ -598,6 +729,15 @@ class Vfx3dCanvasEngine {
     if (prefersReducedMotion()) return;
     this._spawnBurst3d(cx, cy, 26, color, { speed: 260, size: 4.2, life: 0.74, shape: 'shard' });
     this.effects.push({ type: 'slamRing', cx, cy, maxR: 66, color, age: 0, life: 0.52 });
+    this._wake();
+  }
+
+  playBanish3d(cx, cy) {
+    if (prefersReducedMotion()) return;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    this.effects.push({ type: 'banishVortex', cx, cy, age: 0, life: 0.62 });
+    this._spawnBurst3d(cx, cy, 22, '#a855f7', { speed: 220, size: 3.6, life: 0.7, shape: 'shard' });
+    this._spawnBurst3d(cx, cy, 12, '#38bdf8', { speed: 170, size: 2.6, life: 0.58, shape: 'spark' });
     this._wake();
   }
 

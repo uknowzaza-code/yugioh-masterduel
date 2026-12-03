@@ -1590,14 +1590,15 @@ textarea:focus {
 .insp-frame-foot {
   display: flex;
   justify-content: space-between;
-  gap: 3px;
+  gap: 2px;
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
-  font-size: 0.58rem;
+  font-size: 0.5rem;
+  letter-spacing: -0.03em;
   font-weight: 800;
   background: rgba(7, 11, 20, 0.86);
   color: var(--gold-bright);
-  padding: 2px 4px;
+  padding: 2px 2px;
   border-radius: 3px;
   overflow: hidden;
   white-space: nowrap;
@@ -1662,6 +1663,39 @@ textarea:focus {
   border: 1px solid var(--border-gold);
   padding: 8px 10px;
   border-radius: var(--radius-sm);
+}
+
+.inspected-status-box {
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  margin-bottom: 8px;
+  border: 1px solid var(--border-subtle);
+}
+
+.inspected-status-box.is-ready {
+  background-color: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #bbf7d0;
+}
+
+.inspected-status-box.is-blocked {
+  background-color: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+}
+
+.inspected-status-head {
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.inspected-status-body {
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .inspected-desc-box {
@@ -1909,6 +1943,61 @@ textarea:focus {
 #self-lp-value {
   color: var(--player);
   font-size: 1.05rem;
+}
+
+.lp-meter-track {
+  width: 78px;
+  height: 4px;
+  margin-top: 2px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.self-hud-summary .lp-meter-track {
+  width: 86px;
+}
+
+.lp-meter-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left center;
+  transform: scaleX(1);
+  transition: transform 280ms var(--ease-out), background-color 280ms var(--ease-out);
+  will-change: transform;
+}
+
+.self-lp-track .lp-meter-fill {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+}
+
+.opp-lp-track .lp-meter-fill {
+  background: linear-gradient(90deg, #be123c, #fb7185);
+}
+
+.lp-warning .lp-meter-fill {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+.lp-critical .lp-meter-fill {
+  background: linear-gradient(90deg, #dc2626, #f87171);
+}
+
+.lp-overheal .lp-meter-fill {
+  background: linear-gradient(90deg, #10b981, #facc15);
+}
+
+.lp-critical #self-lp-value,
+.lp-critical #opp-lp-value {
+  color: #fca5a5;
+  animation: lp-critical-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes lp-critical-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.62; }
 }
 
 .turn-elapsed-pill {
@@ -2927,6 +3016,12 @@ textarea:focus {
 
 .atk-stat { color: var(--gold-bright); }
 .def-stat { color: #7dd3fc; }
+.atk-stat.stat-buffed,
+.def-stat.stat-buffed,
+.card-3d-standup-plate.stat-buffed { color: #4ade80; }
+.atk-stat.stat-debuffed,
+.def-stat.stat-debuffed,
+.card-3d-standup-plate.stat-debuffed { color: #fb7185; }
 
 .negated-badge {
   position: absolute;
@@ -3100,6 +3195,16 @@ textarea:focus {
   font-weight: 800;
   color: var(--cyan-accent);
   letter-spacing: 0.04em;
+}
+
+.chain-stack-lifo-hint {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .chain-stack-list {
@@ -3806,12 +3911,12 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
 /* YGOPro Direct In-Card Commands (DEF counter-rotation +90deg cancels -90deg -> upright everywhere!) */
 .ygopro-card-cmds {
   position: absolute;
-  inset: 14px 2px 12px 2px;
+  inset: 12px 1px 10px 1px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  padding: 2px;
+  padding: 1px;
   background: rgba(7, 11, 20, 0.84);
   border-radius: 3px;
   opacity: 0;
@@ -3845,12 +3950,13 @@ body.is-card-dragging .ygopro-card-cmds,
 .ygopro-cmd-btn {
   pointer-events: none;
   width: 100%;
-  padding: 2px 3px;
+  padding: 2px 1px;
   border-radius: 3px;
   border: 1px solid var(--cyan-accent);
   background-color: var(--bg-surface-1);
   color: var(--text-main);
-  font-size: 0.58rem;
+  font-size: 0.51rem;
+  letter-spacing: -0.02em;
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
@@ -4351,78 +4457,6 @@ body.is-card-dragging * {
   perspective: 900px;
 }
 
-.vfx-summon-ring,
-.vfx-place-ripple,
-.vfx-set-lock,
-.vfx-fusion-vortex,
-.vfx-synchro-pillar,
-.vfx-synchro-ring,
-.vfx-xyz-vortex,
-.vfx-link-circuit,
-.vfx-ritual-altar,
-.vfx-spell-circle,
-.vfx-trap-burst,
-.vfx-flip-burst,
-.vfx-material-orb,
-.vfx-pendulum-beam {
-  position: fixed;
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
-.vfx-summon-ring {
-  width: 82px;
-  height: 82px;
-  border-radius: 50%;
-  border: 3px solid var(--vfx-color, #f5c542);
-}
-
-.vfx-place-ripple {
-  width: 72px;
-  height: 98px;
-  border-radius: 7px;
-  border: 2.5px solid var(--vfx-color, #fde047);
-}
-
-.vfx-set-lock {
-  width: 72px;
-  height: 98px;
-  border-radius: 6px;
-  border: 2px dashed var(--gold-accent);
-}
-
-.vfx-material-orb {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #ffffff 10%, var(--vfx-color, #38bdf8) 55%, transparent 78%);
-}
-
-.vfx-fusion-vortex { width: 124px; height: 124px; }
-.vfx-synchro-pillar {
-  width: 76px;
-  height: 180px;
-  border-radius: 40px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(134, 239, 172, 0.55) 28%, rgba(248, 250, 252, 0.9) 55%, rgba(74, 222, 128, 0.45) 85%, rgba(255, 255, 255, 0) 100%);
-}
-.vfx-synchro-ring {
-  width: 96px;
-  height: 26px;
-  border-radius: 50%;
-  border: 3px solid #4ade80;
-}
-.vfx-xyz-vortex { width: 132px; height: 132px; }
-.vfx-link-circuit { width: 128px; height: 128px; }
-.vfx-ritual-altar { width: 126px; height: 126px; }
-.vfx-spell-circle { width: 122px; height: 122px; }
-.vfx-trap-burst { width: 118px; height: 118px; }
-.vfx-flip-burst { width: 110px; height: 110px; }
-.vfx-pendulum-beam {
-  height: 5px;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--emerald-accent), var(--gold-bright), var(--cyan-accent));
-}
-
 .vfx-3d-flip-stage {
   position: fixed;
   perspective: 750px;
@@ -4471,22 +4505,6 @@ body.is-card-dragging * {
   z-index: 97;
 }
 
-.vfx-action-callout {
-  position: fixed;
-  padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  background-color: var(--bg-panel);
-  border: 1px solid var(--vfx-color, #f5c542);
-  color: var(--vfx-color, #f5c542);
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-  box-shadow: var(--shadow-sm);
-  z-index: 99;
-}
-
 .vfx-card-ghost {
   position: fixed;
   border-radius: 5px;
@@ -4504,11 +4522,13 @@ body.is-card-dragging * {
   display: block;
 }
 
-.vfx-battle-slash {
+.vfx-field-spell-pulse {
   position: fixed;
-  width: 110px;
-  height: 110px;
+  border-radius: var(--radius-lg);
+  border: 2px solid rgba(45, 212, 191, 0.72);
+  box-shadow: inset 0 0 42px rgba(45, 212, 191, 0.22);
   pointer-events: none;
+  z-index: 64;
 }
 
 .vfx-lp-delta {
@@ -6269,6 +6289,11 @@ dialog.rps-dialog::backdrop {
     box-shadow: none;
   }
 
+  .player-hud.opponent-hud .lp-meter-track {
+    height: 3px;
+    margin-top: 1px;
+  }
+
   .avatar-circle {
     width: 24px;
     height: 24px;
@@ -7409,6 +7434,15 @@ dialog.rps-dialog::backdrop {
   color: var(--gold-bright);
 }
 
+.btn-rail-toggle:focus-visible,
+.drawer-action-btn:focus-visible,
+.oct-zone-btn:focus-visible,
+.deck-pile-slot.clickable-zone:focus-visible,
+.chain-stack-item:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .btn-rail-toggle:hover {
     background-color: var(--bg-surface-3);
@@ -7767,6 +7801,20 @@ dialog.rps-dialog::backdrop {
       0 10px 18px rgba(0, 0, 0, 0.65);
   }
 
+  .duel-card.is-boss-card .card-3d-standup-holo {
+    border-width: 2px;
+    border-color: var(--gold-bright);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--standup-accent, #f5c542) 85%, transparent),
+      0 0 20px color-mix(in srgb, var(--standup-accent, #f5c542) 72%, transparent),
+      0 12px 22px rgba(0, 0, 0, 0.74);
+  }
+
+  .duel-card.is-boss-card .card-3d-standup-plate {
+    background: linear-gradient(90deg, rgba(18, 22, 38, 0.96), rgba(42, 30, 10, 0.94), rgba(18, 22, 38, 0.96));
+    border-top-color: var(--gold-bright);
+  }
+
   .card-3d-standup-art {
     width: 100%;
     aspect-ratio: 5 / 4;
@@ -7795,7 +7843,7 @@ dialog.rps-dialog::backdrop {
     letter-spacing: 0;
   }
 
-  /* Holographic Specular Foil Glint on Desktop Hover */
+  /* Holographic Specular Foil Glint on Desktop Hover (Prismatic Upgrade for Extra Deck & Boss Monsters) */
   body.duel-3d-enabled .duel-card:not(.face-down)::after {
     content: '';
     position: absolute;
@@ -7810,6 +7858,18 @@ dialog.rps-dialog::backdrop {
       transparent 72%
     );
     transition: opacity var(--dur-fast) var(--ease-out);
+  }
+
+  body.duel-3d-enabled .duel-card.is-extra-card:not(.face-down)::after,
+  body.duel-3d-enabled .duel-card.is-boss-card:not(.face-down)::after {
+    background: radial-gradient(
+      circle 64px at var(--foil-x, 50%) var(--foil-y, 50%),
+      rgba(255, 255, 255, 0.44) 0%,
+      rgba(56, 189, 248, 0.24) 26%,
+      rgba(245, 197, 66, 0.22) 52%,
+      rgba(192, 132, 252, 0.14) 68%,
+      transparent 80%
+    );
   }
 
   body.duel-3d-enabled .duel-card:not(.face-down):hover::after {
@@ -7885,6 +7945,8 @@ dialog.rps-dialog::backdrop {
 }
 
 .vfx-boss-cutin-band {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -7894,7 +7956,21 @@ dialog.rps-dialog::backdrop {
   border-bottom: 2px solid var(--cutin-accent, var(--gold-accent));
   border-left: 5px solid var(--cutin-accent, var(--gold-accent));
   border-radius: var(--radius-md);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 26px color-mix(in srgb, var(--cutin-accent, #f5c542) 32%, transparent);
+}
+
+.vfx-boss-cutin-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 28%, rgba(255, 255, 255, 0.24) 48%, transparent 66%);
+  transform: translateX(-120%);
+  animation: boss-cutin-sheen-sweep 760ms cubic-bezier(0.16, 1, 0.3, 1) 110ms forwards;
+}
+
+@keyframes boss-cutin-sheen-sweep {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(135%); }
 }
 
 .vfx-boss-cutin-art {
@@ -7944,12 +8020,42 @@ dialog.rps-dialog::backdrop {
   letter-spacing: 0.04em;
 }
 
+@media (max-width: 600px) {
+  .vfx-boss-cutin-band {
+    gap: 10px;
+    padding: 8px 12px 8px 10px;
+  }
+
+  .vfx-boss-cutin-art {
+    width: 54px;
+    height: 54px;
+  }
+
+  .lp-meter-track {
+    width: 62px;
+  }
+
+  .self-hud-summary .lp-meter-track {
+    width: 68px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   body.duel-3d-enabled .playmat-container {
     transform: none !important;
   }
 
-  .vfx-boss-cutin {
+  .vfx-boss-cutin,
+  .vfx-boss-cutin-sheen {
     display: none !important;
+  }
+
+  .lp-critical #self-lp-value,
+  .lp-critical #opp-lp-value {
+    animation: none !important;
+  }
+
+  .lp-meter-fill {
+    transition-duration: 0.01s;
   }
 }

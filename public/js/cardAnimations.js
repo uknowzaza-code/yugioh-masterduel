@@ -508,6 +508,7 @@ function spawnBossCutIn(cardMeta, summonLabel, accentColor, delay = 0) {
   el.style.setProperty('--cutin-accent', accentColor || '#f5c542');
   el.innerHTML = `
     <div class="vfx-boss-cutin-band">
+      <div class="vfx-boss-cutin-sheen" aria-hidden="true"></div>
       <div class="vfx-boss-cutin-art"${artUrl ? ` style="background-image:url('${artUrl}')"` : ''}></div>
       <div class="vfx-boss-cutin-meta">
         <span class="vfx-boss-cutin-tag">${summonLabel}</span>
@@ -550,7 +551,7 @@ function spawnMaterialOrbs(originRects, targetRect, color, _glow, delay = 0) {
   if (!c || !originRects?.length) return;
   const pts = rectsToPoints(originRects);
   scheduleVfxTimer(() => {
-    vfx3d.playPendulum3d(pts, c.x, c.y);
+    vfx3d.playTribute3d(pts, c.x, c.y, color || '#facc15');
   }, delay);
 }
 
@@ -913,10 +914,15 @@ function spawnCardSendGhost(cardInfo, prevRect, targetRect, cardDef, delay = 0, 
 function spawnBattleSlashVfx(targetRect, isDirect = false, damageAmount = 0) {
   const c = rectCenter(targetRect);
   if (!c) return;
-  const isHeavy = isDirect || Number(damageAmount) >= 2000;
-  vfx3d.playBattleSlash3d(c.x, c.y, isDirect, isHeavy);
+  const dmg = Number(damageAmount) || 0;
+  const isHeavy = Boolean(isDirect) || dmg >= 2000;
+  vfx3d.playBattleSlash3d(c.x, c.y, Boolean(isDirect), isHeavy);
   sfx.playAttack(isHeavy, targetRect);
-  if (isHeavy) triggerPlaymatMicroShake(true);
+  if (isHeavy) {
+    triggerPlaymatMicroShake(true);
+  } else if (dmg > 0) {
+    triggerPlaymatMicroShake(false);
+  }
 }
 
 function spawnLpDeltaPopup(lpValueEl, delta) {
@@ -1152,7 +1158,12 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
           spawnMaterialOrbs(mats, toRect, '#facc15', 'rgba(250, 204, 21, 0.85)', delay);
           scheduleVfxTimer(() => sfx.playSummon('NORMAL', toRect, isMainBoss), delay);
         } else if (ev.summonKind === 'SPECIAL') {
-          if (specialSummonCountThisBatch >= 2 || ev.meta?.isPendulum) {
+          const summoner = newState.players?.[ev.controller];
+          const hasBothScales = Boolean(
+            summoner?.stz?.[0]?.isPendulum && !summoner.stz[0].isFaceDown &&
+            summoner?.stz?.[4]?.isPendulum && !summoner.stz[4].isFaceDown
+          );
+          if (hasBothScales && (specialSummonCountThisBatch >= 2 || ev.meta?.isPendulum)) {
             spawnPendulumBeamVfx(toRect, ev.controller, myIdx, delay);
             if (isMainBoss) scheduleVfxTimer(() => sfx.playBossCutIn(), delay + 60);
           } else {
@@ -1250,7 +1261,11 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
       if (isFieldSlot) {
         const cardEl = resolveLiveCardEl(ev.controller, ev.zone, ev.index, myIdx);
         const rect = resolveLiveRect({ controller: ev.controller, zone: ev.zone, index: ev.index }, prev, myIdx);
-        scheduleVfxTimer(() => sfx.playChainAlert(ev.chainLink || 1, rect), delay);
+        const c = rectCenter(rect);
+        scheduleVfxTimer(() => {
+          sfx.playChainAlert(ev.chainLink || 1, rect);
+          if (c) vfx3d.playChainLink3d(c.x, c.y, ev.chainLink || 1);
+        }, delay);
         if (ev.meta?.kind === 'SPELL') {
           if (!fieldActivatedZones.has(zoneKey)) {
             fieldActivatedZones.add(zoneKey);
@@ -1282,7 +1297,11 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
         // Activated in Hand, GY, Banished, Extra, or Deck -> crisp Cut-In ghost above that zone
         const pileRect = resolveLiveRect({ controller: ev.controller, zone: ev.zone, index: ev.index }, prev, myIdx)
           || resolvePrevRect({ controller: ev.controller, zone: ev.zone, index: ev.index }, prev, myIdx);
-        scheduleVfxTimer(() => sfx.playChainAlert(ev.chainLink || 1, pileRect), delay);
+        const pc = rectCenter(pileRect);
+        scheduleVfxTimer(() => {
+          sfx.playChainAlert(ev.chainLink || 1, pileRect);
+          if (pc) vfx3d.playChainLink3d(pc.x, pc.y, ev.chainLink || 1);
+        }, delay);
         spawnPileActivationCutin(pileRect, ev.meta, ev.chainLink, delay, frameBudget);
       }
       stepOrder++;
@@ -1346,8 +1365,13 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
           const fc = rectCenter(fromRect);
           if (fc) {
             scheduleVfxTimer(() => {
-              vfx3d.playShatter3d(fc.x, fc.y, to.zone === 'BANISHED' ? '#a855f7' : '#fb7185');
-              sfx.playDestroy(fromRect);
+              if (to.zone === 'BANISHED') {
+                vfx3d.playBanish3d(fc.x, fc.y);
+                sfx.playBanish(fromRect);
+              } else {
+                vfx3d.playShatter3d(fc.x, fc.y, '#fb7185');
+                sfx.playDestroy(fromRect);
+              }
             }, delay);
           }
         }
@@ -1819,7 +1843,16 @@ export function playBoardDiffAnimations(prev, newState, myIdx) {
         || resolvePrevRect({ controller: battle.targetPlayerIndex, zone: battle.targetZone || 'MMZ', index: battle.targetIndex ?? 0 }, prev, myIdx);
     }
 
+    if (isValidRect(attackerRect) && isValidRect(targetRect)) {
+      sfx.playBattleDeclare(attackerRect);
+    }
+
     if (isValidRect(attackerRect) && isValidRect(targetRect) && !prefersReducedMotion()) {
+      const ac = rectCenter(attackerRect);
+      const tc = rectCenter(targetRect);
+      if (ac && tc) {
+        vfx3d.playAttackBeam3d(ac.x, ac.y, tc.x, tc.y, Boolean(battle.directAttack));
+      }
       const dx = ((targetRect.left + targetRect.width / 2) - (attackerRect.left + attackerRect.width / 2)) * 0.72;
       const dy = ((targetRect.top + targetRect.height / 2) - (attackerRect.top + attackerRect.height / 2)) * 0.72;
       if (attackerEl) {
@@ -1862,19 +1895,7 @@ export function playBoardDiffAnimations(prev, newState, myIdx) {
 
     if (isValidRect(targetRect)) {
       scheduleVfxTimer(() => {
-        spawnBattleSlashVfx(targetRect, battle.directAttack);
-        const playmatEl = document.getElementById('playmat-container');
-        if (playmatEl && battle.damage > 0 && !prefersReducedMotion()) {
-          playmatEl.animate(
-            [
-              { translate: '0px 0px' },
-              { translate: '0px 5px', offset: 0.3 },
-              { translate: '0px -3px', offset: 0.65 },
-              { translate: '0px 0px' }
-            ],
-            { duration: 220, easing: 'ease-out' }
-          );
-        }
+        spawnBattleSlashVfx(targetRect, battle.directAttack, battle.damage);
       }, prefersReducedMotion() ? 0 : 110);
     }
   }

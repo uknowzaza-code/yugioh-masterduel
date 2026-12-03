@@ -307,8 +307,11 @@
             <div class="hud-identity">
               <div class="hud-player-name" id="opp-name">Opponent</div>
             </div>
-            <div class="lp-wrapper">
+            <div class="lp-wrapper" id="opp-lp-wrapper">
               <div class="lp-label">LP <span id="opp-lp-value" aria-live="polite">8000</span></div>
+              <div class="lp-meter-track opp-lp-track" id="opp-lp-meter" role="progressbar" aria-label="Opponent Life Points" aria-valuemin="0" aria-valuemax="8000" aria-valuenow="8000">
+                <div class="lp-meter-fill" id="opp-lp-fill"></div>
+              </div>
             </div>
             <span class="turn-elapsed-pill" id="turn-elapsed-pill" title="Current duel turn">Turn 1 (0 elapsed)</span>
           </div>
@@ -472,6 +475,7 @@
               <span class="btn-label" id="rail-bgm-label">BGM</span>
             </button>
             <button type="button" class="btn-rail-toggle btn-3d-toggle is-active" id="btn-toggle-3d" aria-pressed="true" title="Toggle 3D Tabletop Perspective">
+              <svg class="ui-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L3 7l9 5 9-5-9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>
               <span class="btn-label" id="rail-3d-label">3D</span>
             </button>
           </div>
@@ -521,9 +525,12 @@
 
         <!-- Player Bottom HUD & Hand Dock -->
         <div class="player-bottom-dock">
-          <div class="self-hud-summary">
+          <div class="self-hud-summary" id="self-lp-wrapper">
             <span class="self-name-badge" id="self-name">Player 1</span>
             <div class="lp-label">LP <span id="self-lp-value" aria-live="polite">8000</span></div>
+            <div class="lp-meter-track self-lp-track" id="self-lp-meter" role="progressbar" aria-label="Your Life Points" aria-valuemin="0" aria-valuemax="8000" aria-valuenow="8000">
+              <div class="lp-meter-fill" id="self-lp-fill"></div>
+            </div>
           </div>
 
           <!-- Player Hand Cards -->

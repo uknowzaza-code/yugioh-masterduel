@@ -410,6 +410,13 @@ class MasterDuelAudioEngine {
     this._osc({ freq: 311.13, endFreq: 622.25, duration: 0.16, type: 'sawtooth', gain: 0.065, filterFreq: 1900, pan });
   }
 
+  playBattleDeclare(xOrRect = null) {
+    const pan = this.xToPan(xOrRect);
+    // Crisp metallic blade unsheathe / target lock anticipation cue
+    this._noise({ duration: 0.09, gain: 0.085, filterType: 'bandpass', freq: 1800, endFreq: 4800, Q: 2.6, pan });
+    this._osc({ freq: jitter(520, 0.03), endFreq: 1040, duration: 0.095, type: 'triangle', gain: 0.075, attack: 0.004, pan });
+  }
+
   playAttack(isHeavy = false, xOrRect = null) {
     const pan = this.xToPan(xOrRect);
     // Blade slash whoosh + crunchy impact + sub punch
@@ -422,6 +429,14 @@ class MasterDuelAudioEngine {
     const pan = this.xToPan(xOrRect);
     this._noise({ duration: 0.19, gain: 0.14, filterType: 'highpass', freq: 1800, endFreq: 620, Q: 1.2, pan });
     this._osc({ freq: 220, endFreq: 58, duration: 0.18, type: 'triangle', gain: 0.14, pan });
+  }
+
+  playBanish(xOrRect = null) {
+    const pan = this.xToPan(xOrRect);
+    // Dimensional rift sweep distinct from GY destruction
+    this._noise({ duration: 0.22, gain: 0.11, filterType: 'bandpass', freq: 3400, endFreq: 380, Q: 3.4, pan });
+    this._osc({ freq: jitter(680, 0.03), endFreq: 110, duration: 0.24, type: 'sine', gain: 0.11, attack: 0.006, pan });
+    this._osc({ freq: jitter(1020, 0.03), endFreq: 220, duration: 0.2, delay: 0.03, type: 'triangle', gain: 0.06, pan });
   }
 
   playNegate(xOrRect = null) {
@@ -450,6 +465,23 @@ class MasterDuelAudioEngine {
     this._osc({ freq: 659.25, duration: 0.12, delay: 0.05, type: 'sine', gain: 0.065 });
   }
 
+  playDuelStart() {
+    // Crisp ceremonial Master Duel opening chime + subtle brass resonance
+    [293.66, 440, 587.33].forEach((f, idx) => {
+      this._osc({
+        freq: f,
+        duration: 0.34,
+        delay: idx * 0.055,
+        type: 'triangle',
+        gain: 0.085,
+        attack: 0.01,
+        pan: (idx - 1) * 0.22,
+        priority: 2
+      });
+    });
+    this._osc({ freq: 146.83, endFreq: 73.42, duration: 0.28, delay: 0.08, type: 'sine', gain: 0.15, attack: 0.006, priority: 2 });
+  }
+
   playVictory() {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
       this._osc({ freq: f, duration: 0.48, delay: idx * 0.09, type: 'triangle', gain: 0.11, attack: 0.015, priority: 2 });
@@ -460,6 +492,51 @@ class MasterDuelAudioEngine {
     [392, 349.23, 311.13, 261.63].forEach((f, idx) => {
       this._osc({ freq: f, duration: 0.42, delay: idx * 0.11, type: 'triangle', gain: 0.095, filterFreq: 1200, priority: 2 });
     });
+  }
+
+  /**
+   * Named event router matching the AAA Spatial Audio cue contract.
+   * Supports e.g. sfx.play('summon.fusion', { xOrRect, isBoss }) or sfx.play('chain.link', { link: 3, xOrRect }).
+   * Returns true if the event name matched a known cue, false otherwise.
+   */
+  play(eventName, opts = {}) {
+    const safeOpts = opts && typeof opts === 'object' ? opts : {};
+    const ratio = typeof safeOpts.xRatio === 'number' && Number.isFinite(safeOpts.xRatio)
+      ? Math.max(0, Math.min(1, safeOpts.xRatio))
+      : null;
+    const pos = safeOpts.xOrRect ?? (ratio !== null && typeof window !== 'undefined'
+      ? ratio * (window.innerWidth || 1280)
+      : null);
+    switch (String(eventName || '').toLowerCase()) {
+      case 'ui.click': this.playClick(); return true;
+      case 'card.draw': this.playCardDraw(pos); return true;
+      case 'card.snap': this.playCardSnap(pos); return true;
+      case 'card.set': this.playCardSet(pos); return true;
+      case 'card.flip': this.playCardFlip(pos); return true;
+      case 'summon.normal': this.playSummon('NORMAL', pos, Boolean(safeOpts.isBoss)); return true;
+      case 'summon.special': this.playSummon('SPECIAL', pos, Boolean(safeOpts.isBoss)); return true;
+      case 'summon.fusion': this.playSummon('FUSION', pos, Boolean(safeOpts.isBoss)); return true;
+      case 'summon.synchro': this.playSummon('SYNCHRO', pos, Boolean(safeOpts.isBoss)); return true;
+      case 'summon.xyz': this.playSummon('XYZ', pos, Boolean(safeOpts.isBoss)); return true;
+      case 'summon.link': this.playSummon('LINK', pos, Boolean(safeOpts.isBoss)); return true;
+      case 'summon.ritual': this.playSummon('RITUAL', pos, Boolean(safeOpts.isBoss)); return true;
+      case 'summon.pendulum': this.playSummon('PENDULUM', pos, Boolean(safeOpts.isBoss)); return true;
+      case 'boss.cutin': this.playBossCutIn(); return true;
+      case 'chain.link': this.playChainAlert(safeOpts.link || 1, pos); return true;
+      case 'spell.activate': this.playSpellActivate(pos); return true;
+      case 'trap.activate': this.playTrapActivate(pos); return true;
+      case 'battle.declare': this.playBattleDeclare(pos); return true;
+      case 'battle.hit': this.playAttack(Boolean(safeOpts.isHeavy), pos); return true;
+      case 'effect.negate': this.playNegate(pos); return true;
+      case 'card.destroy': this.playDestroy(pos); return true;
+      case 'card.banish': this.playBanish(pos); return true;
+      case 'lp.tick': this.playLpDelta(safeOpts.delta ?? -1000); return true;
+      case 'phase.change': this.playPhaseChange(); return true;
+      case 'duel.start': this.playDuelStart(); return true;
+      case 'duel.victory': this.playVictory(); return true;
+      case 'duel.defeat': this.playDefeat(); return true;
+      default: return false;
+    }
   }
 
   // ==================== ADAPTIVE PROCEDURAL DUEL BGM ====================

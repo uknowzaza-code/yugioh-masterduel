@@ -61,6 +61,16 @@ const ocgDataCache = new Map();
 const uiMetaCache = new Map();
 const scriptCache = new Map();
 
+// Official passcodes whose CDB rows & Lua scripts currently live under prerelease IDs.
+// Direct official CDB/script hits always win first, so future DB updates override automatically.
+const PRERELEASE_PASSCODE_ALIASES = new Map([
+  [42651293, 101403015], // Primrose the Rikka Fairy Duo -> Primrose the Twin Rikka Fairy
+  [78646298, 101403016], // Rikka Black Princess -> Rikka Black Princess
+  [94078362, 101403041], // Teardrop the Rikka Sacred Queen -> Teardrop the Rikka Empress
+  [20477370, 101403042], // Rikka Sacred Queen Strenna -> Rikka Empress Strenna
+  [81611932, 101403064]  // Rikka Moonlit Waters -> Rikka June Moon
+]);
+
 // Build passcode -> local card registry lookup for Thai name/desc fallback
 const localByPasscode = new Map();
 for (const card of CARD_REGISTRY.values()) {
@@ -121,6 +131,13 @@ function queryDataRow(numCode) {
     const row = entry.dataStmt.get(numCode);
     if (row) return row;
   }
+  const fallbackCode = PRERELEASE_PASSCODE_ALIASES.get(numCode);
+  if (fallbackCode) {
+    for (const entry of dbEntries) {
+      const row = entry.dataStmt.get(fallbackCode);
+      if (row) return row;
+    }
+  }
   return null;
 }
 
@@ -129,6 +146,13 @@ function queryTextRow(numCode) {
   for (const entry of dbEntries) {
     const row = entry.textStmt.get(numCode);
     if (row) return row;
+  }
+  const fallbackCode = PRERELEASE_PASSCODE_ALIASES.get(numCode);
+  if (fallbackCode) {
+    for (const entry of dbEntries) {
+      const row = entry.textStmt.get(fallbackCode);
+      if (row) return row;
+    }
   }
   return null;
 }
@@ -157,7 +181,7 @@ export function readOcgCardData(code) {
 
   const rawLevel = Number(row.level || 0);
   const result = {
-    code: Number(row.id),
+    code: numCode,
     alias: Number(row.alias || 0),
     setcodes,
     type: Number(row.type || 0),
@@ -174,6 +198,20 @@ export function readOcgCardData(code) {
   return result;
 }
 
+function findScriptFile(name) {
+  const candidates = [
+    path.join(SCRIPT_DIR, 'official', name),
+    path.join(SCRIPT_DIR, 'pre-release', name),
+    path.join(SCRIPT_DIR, name)
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      return fs.readFileSync(p, 'utf8');
+    }
+  }
+  return null;
+}
+
 /**
  * อ่านไฟล์สคริปต์ Lua สำหรับ ocgcore-wasm
  * @param {string} scriptName
@@ -181,20 +219,18 @@ export function readOcgCardData(code) {
 export function readOcgScript(scriptName) {
   if (scriptCache.has(scriptName)) return scriptCache.get(scriptName);
 
-  const candidates = [
-    path.join(SCRIPT_DIR, 'official', scriptName),
-    path.join(SCRIPT_DIR, 'pre-release', scriptName),
-    path.join(SCRIPT_DIR, scriptName)
-  ];
-  for (const p of candidates) {
-    if (fs.existsSync(p)) {
-      const content = fs.readFileSync(p, 'utf8');
-      scriptCache.set(scriptName, content);
-      return content;
+  let content = findScriptFile(scriptName);
+  if (content == null) {
+    const match = /^c(\d+)\.lua$/i.exec(scriptName);
+    if (match) {
+      const fallbackCode = PRERELEASE_PASSCODE_ALIASES.get(Number(match[1]));
+      if (fallbackCode) {
+        content = findScriptFile(`c${fallbackCode}.lua`);
+      }
     }
   }
-  scriptCache.set(scriptName, null);
-  return null;
+  scriptCache.set(scriptName, content);
+  return content;
 }
 
 export function getCoreInitScripts() {
