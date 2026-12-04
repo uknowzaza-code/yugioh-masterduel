@@ -254,3 +254,58 @@ test('boardCamera.js exports cancelBoardCameraAutoReturn, wires autoReturnMs / s
   const destroyBody = boardCameraJs.slice(destroyStart);
   assert.ok(destroyBody.includes('cancelAutoReturn('), 'destroy() must clear idle auto-return timer');
 });
+
+test('boardCameraState zoom helpers clamp cleanly, trigger isCameraModified, and reset/update defaults', async () => {
+  const {
+    BOARD_CAMERA_LIMITS,
+    BOARD_CAMERA_PRESETS,
+    createBoardCameraState,
+    applyZoomDelta,
+    setCameraZoom,
+    isCameraModified,
+    resetCamera,
+    updateCameraDefaults
+  } = await import('../public/js/boardCameraState.js');
+
+  const base = createBoardCameraState(BOARD_CAMERA_PRESETS.desktop);
+  assert.equal(base.scale, BOARD_CAMERA_PRESETS.desktop.defaultScale);
+  assert.equal(isCameraModified(base), false);
+
+  const zoomedIn = applyZoomDelta(base, 0.25);
+  assert.ok(Math.abs(zoomedIn.scale - (base.defaultScale + 0.25)) < 1e-6);
+  assert.equal(isCameraModified(zoomedIn), true);
+
+  const maxClamped = setCameraZoom(base, 5);
+  assert.equal(maxClamped.scale, BOARD_CAMERA_LIMITS.ZOOM_MAX);
+
+  const minClamped = setCameraZoom(base, 0.1);
+  assert.equal(minClamped.scale, BOARD_CAMERA_LIMITS.ZOOM_MIN);
+
+  const reset = resetCamera(maxClamped);
+  assert.equal(reset.scale, base.defaultScale);
+  assert.equal(isCameraModified(reset), false);
+
+  const trackedMobile = updateCameraDefaults(base, BOARD_CAMERA_PRESETS.mobilePortrait);
+  assert.equal(trackedMobile.scale, BOARD_CAMERA_PRESETS.mobilePortrait.defaultScale);
+
+  const preservedZoom = updateCameraDefaults(maxClamped, BOARD_CAMERA_PRESETS.mobilePortrait);
+  assert.equal(preservedZoom.scale, BOARD_CAMERA_LIMITS.ZOOM_MAX);
+});
+
+test('zoom i18n keys, HTML rail buttons, and wheel/zoomBoardCamera contracts exist', () => {
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  const boardCameraJs = fs.readFileSync('public/js/boardCamera.js', 'utf8');
+
+  for (const lang of ['en', 'th']) {
+    for (const key of ['boardCamZoomIn', 'boardCamZoomOut', 'boardCamZoomInTitle', 'boardCamZoomOutTitle', 'boardCamAnnounceZoom']) {
+      assert.equal(typeof I18N_STRINGS[lang][key], 'string', `Missing I18N_STRINGS.${lang}.${key}`);
+      assert.ok(I18N_STRINGS[lang][key].trim().length > 0, `Empty I18N_STRINGS.${lang}.${key}`);
+    }
+  }
+
+  assert.match(html, /id="btn-board-camera-mode"[\s\S]*?id="btn-board-zoom-out"[\s\S]*?id="btn-board-zoom-in"[\s\S]*?id="btn-reset-board-camera"/);
+  assert.match(boardCameraJs, /export\s+function\s+zoomBoardCamera\b/);
+  assert.match(boardCameraJs, /export\s+function\s+setBoardCameraZoom\b/);
+  assert.ok(boardCameraJs.includes("battlefieldEl.addEventListener('wheel', handleWheel"));
+  assert.ok(boardCameraJs.includes("battlefieldEl.removeEventListener('wheel', handleWheel)"));
+});

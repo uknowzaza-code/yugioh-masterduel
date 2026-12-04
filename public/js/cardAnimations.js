@@ -386,6 +386,12 @@ function resolveLiveRect(loc, prev, myIdx) {
   if (loc.zone === 'OVERLAY' && loc.hostZone) {
     return resolveLiveRect({ controller: loc.controller, zone: loc.hostZone, index: loc.hostIndex ?? loc.index }, prev, myIdx);
   }
+  const isFieldZone = loc.zone === 'MMZ' || loc.zone === 'EMZ' || loc.zone === 'STZ' || loc.zone === 'FIELD';
+  if (isFieldZone) {
+    const slotEl = resolveZoneSlotEl(loc.controller, loc.zone, loc.index, myIdx);
+    const slotRect = getRectIfVisible(slotEl);
+    if (slotRect) return slotRect;
+  }
   const el = resolveLiveCardEl(loc.controller, loc.zone, loc.index, myIdx) || resolveZoneSlotEl(loc.controller, loc.zone, loc.index, myIdx);
   return getRectIfVisible(el) || resolvePrevRect(loc, prev, myIdx);
 }
@@ -616,6 +622,10 @@ function spawnLinkSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget 
 
 function spawnRitualSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
   spawnCinematicSummonVfx('RITUAL', rect, cardEl, materialRects, delay, frameBudget, cardMeta);
+}
+
+function spawnTributeSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
+  spawnCinematicSummonVfx('TRIBUTE', rect, cardEl, materialRects, delay, frameBudget, cardMeta);
 }
 
 function spawnPendulumBeamVfx(targetRect, controller, myIdx, delay = 0) {
@@ -1012,8 +1022,11 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
     animatedEls: new Set()
   };
 
-  // Pair material exits cleanly with their resulting SUMMON event
+  // Pair material exits and arrival moves cleanly with their resulting SUMMON / SET event
   const summonMaterialMap = new Map();
+  const summonOriginMap = new Map();
+  const setOriginMap = new Map();
+  const setTributeMap = new Map();
   const consumedMoveIndices = new Set();
   const fieldActivatedZones = new Set();
   const consumedPrevHandIndices = new Set();
@@ -1023,12 +1036,58 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
     if (ev.type === 'MOVE' && ev.from?.controller === myIdx && ev.from?.zone === 'HAND') {
       consumedPrevHandIndices.add(ev.from.index);
     }
+    if (ev.type === 'SET') {
+      let setOrigin = null;
+      const setTribs = [];
+      for (let j = i - 1; j >= 0 && j >= i - 5; j--) {
+        const candidate = events[j];
+        if (candidate.type === 'SUMMON' || candidate.type === 'ATTACK' || candidate.type === 'SET') break;
+        if (candidate.type !== 'MOVE' || consumedMoveIndices.has(j)) continue;
+        if (!setOrigin && candidate.to?.controller === ev.controller && candidate.to?.zone === ev.zone && candidate.to?.index === ev.index) {
+          setOrigin = resolvePrevRect(candidate.from, prev, myIdx);
+          consumedMoveIndices.add(j);
+          continue;
+        }
+        const toZ = candidate.to?.zone;
+        const fromZ = candidate.from?.zone;
+        if ((toZ === 'GY' || toZ === 'BANISHED') && (fromZ === 'MMZ' || fromZ === 'EMZ' || fromZ === 'STZ')) {
+          const r = resolvePrevRect(candidate.from, prev, myIdx);
+          if (r) setTribs.push(r);
+          consumedMoveIndices.add(j);
+        }
+      }
+      if (setOrigin) setOriginMap.set(i, setOrigin);
+      if (setTribs.length > 0) setTributeMap.set(i, setTribs);
+      continue;
+    }
     if (ev.type !== 'SUMMON') continue;
-    const mats = [];
-    for (let j = i - 1; j >= 0 && j >= i - 7; j--) {
+
+    // Pre-consume this summon's own arrival MOVE so it never fires premature flight/ripple before SUMMON
+    let arrivalMoveIdx = -1;
+    for (let j = i - 1; j >= 0 && j >= i - 4; j--) {
       const candidate = events[j];
       if (candidate.type === 'SUMMON' || candidate.type === 'ATTACK') break;
-      if (candidate.type !== 'MOVE') continue;
+      if (
+        candidate.type === 'MOVE' &&
+        !consumedMoveIndices.has(j) &&
+        candidate.to?.controller === ev.controller &&
+        candidate.to?.zone === ev.zone &&
+        candidate.to?.index === ev.index
+      ) {
+        arrivalMoveIdx = j;
+        consumedMoveIndices.add(j);
+        const originRect = resolvePrevRect(candidate.from, prev, myIdx);
+        if (originRect) summonOriginMap.set(i, originRect);
+        break;
+      }
+    }
+
+    const mats = [];
+    for (let j = i - 1; j >= 0 && j >= i - 7; j--) {
+      if (j === arrivalMoveIdx) continue;
+      const candidate = events[j];
+      if (candidate.type === 'SUMMON' || candidate.type === 'ATTACK') break;
+      if (candidate.type !== 'MOVE' || consumedMoveIndices.has(j)) continue;
       const toZ = candidate.to?.zone;
       const fromZ = candidate.from?.zone;
       const isMaterialExit = (
@@ -1129,17 +1188,10 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
         spawnLinkSummonVfx(toRect, cardEl, mats, delay, frameBudget, ev.meta);
       } else if (frame === 'RITUAL') {
         spawnRitualSummonVfx(toRect, cardEl, mats, delay, frameBudget, ev.meta);
+      } else if (mats.length > 0 && ev.summonKind === 'NORMAL') {
+        spawnTributeSummonVfx(toRect, cardEl, mats, delay, frameBudget, ev.meta);
       } else {
-        // Check preceding MOVE origin to fly card smoothly from Hand/Deck/GY/Extra to zone
-        let originRect = null;
-        for (let j = i - 1; j >= 0 && j >= i - 3; j--) {
-          const m = events[j];
-          if (m.type === 'MOVE' && m.to?.controller === ev.controller && m.to?.zone === ev.zone && m.to?.index === ev.index) {
-            originRect = resolvePrevRect(m.from, prev, myIdx);
-            consumedMoveIndices.add(j);
-            break;
-          }
-        }
+        const originRect = summonOriginMap.get(i) || null;
         const isMainBoss = isBossMonster(ev.meta);
         if (originRect && cardEl && toRect && !frameBudget.animatedEls.has(cardEl)) {
           frameBudget.animatedEls.add(cardEl);
@@ -1147,10 +1199,7 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
         } else {
           animateCardSlam(cardEl, delay, frameBudget, isMainBoss);
         }
-        if (mats.length > 0 && ev.summonKind === 'NORMAL') {
-          spawnMaterialOrbs(mats, toRect, '#facc15', 'rgba(250, 204, 21, 0.85)', delay);
-          scheduleVfxTimer(() => sfx.playSummon('NORMAL', toRect, isMainBoss), delay);
-        } else if (ev.summonKind === 'SPECIAL') {
+        if (ev.summonKind === 'SPECIAL') {
           const summoner = newState.players?.[ev.controller];
           const hasBothScales = Boolean(
             summoner?.stz?.[0]?.isPendulum && !summoner.stz[0].isFaceDown &&
@@ -1160,9 +1209,16 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
             spawnPendulumBeamVfx(toRect, ev.controller, myIdx, delay);
             if (isMainBoss) scheduleVfxTimer(() => sfx.playBossCutIn(), delay + 60);
           } else {
+            const matPts = mats.length > 0 ? rectsToPoints(mats) : [];
             scheduleVfxTimer(() => {
               const c = rectCenter(toRect);
-              if (c) vfx3d.playSummonSlam3d(c.x, c.y, isMainBoss ? '#f5c542' : '#2dd4bf');
+              if (c) {
+                if (matPts.length > 0) {
+                  vfx3d.playTribute3d(matPts, c.x, c.y, '#facc15');
+                } else {
+                  vfx3d.playSummonSlam3d(c.x, c.y, isMainBoss ? '#f5c542' : '#2dd4bf');
+                }
+              }
               sfx.playSummon('SPECIAL', toRect, isMainBoss);
             }, delay);
           }
@@ -1187,20 +1243,18 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
       fieldActivatedZones.add(zoneKey);
       const cardEl = resolveLiveCardEl(ev.controller, ev.zone, ev.index, myIdx);
       const toRect = resolveLiveRect({ controller: ev.controller, zone: ev.zone, index: ev.index }, prev, myIdx);
-      let originRect = null;
-      for (let j = i - 1; j >= 0 && j >= i - 2; j--) {
-        const m = events[j];
-        if (m.type === 'MOVE' && m.to?.controller === ev.controller && m.to?.zone === ev.zone && m.to?.index === ev.index) {
-          originRect = resolvePrevRect(m.from, prev, myIdx);
-          consumedMoveIndices.add(j);
-          break;
-        }
-      }
+      const originRect = setOriginMap.get(i) || null;
+      const tributeMats = setTributeMap.get(i) || [];
       if (cardEl && originRect && toRect && !frameBudget.animatedEls.has(cardEl)) {
         frameBudget.animatedEls.add(cardEl);
         animateElementFlight(cardEl, originRect, toRect, { duration: 300, delay, startScale: 1.06, midScale: 1.12, flipYDeg: 180 });
       }
-      spawnPlacementRipple(toRect, true, delay + 80);
+      if (tributeMats.length > 0) {
+        spawnMaterialOrbs(tributeMats, toRect, '#f59e0b', 'rgba(245, 158, 11, 0.85)', delay);
+        scheduleVfxTimer(() => sfx.playSummon('TRIBUTE', toRect, false), delay);
+      } else {
+        spawnPlacementRipple(toRect, true, delay + 80);
+      }
       stepOrder++;
       continue;
     }
@@ -1445,7 +1499,8 @@ function playLegacyBoardDiffAnimations(prev, newState, myIdx) {
     const prevEntry = prev.cards.get(card.instanceId);
     const cardEl = document.querySelector(`.duel-card[data-instance-id="${card.instanceId}"]`);
     if (!cardEl) continue;
-    const toRect = cardEl.getBoundingClientRect();
+    const slotEl = resolveZoneSlotEl(card.controller, card.zone, card.index ?? card.zoneIndex, myIdx);
+    const toRect = getRectIfVisible(slotEl) || cardEl.getBoundingClientRect();
 
     if (!prevEntry || (prevEntry.zone !== card.zone && prevEntry.zone !== 'MMZ' && prevEntry.zone !== 'EMZ' && prevEntry.zone !== 'STZ' && prevEntry.zone !== 'FIELD')) {
       const isSelfOwned = card.controller === myIdx;
@@ -1465,11 +1520,28 @@ function playLegacyBoardDiffAnimations(prev, newState, myIdx) {
       if (originRect) {
         animateElementFlight(cardEl, originRect, toRect, { duration: 310, startScale: 1.15 });
       }
+      const isLegacyTribute = !isExtra &&
+        card.frame !== 'RITUAL' &&
+        card.kind === 'MONSTER' &&
+        Number(card.level || 0) >= 5 &&
+        card.position !== POSITIONS.SET &&
+        card.position !== POSITIONS.SET_DEF;
+      const tributedRects = [];
+      if (isLegacyTribute) {
+        const ownerState = newState.players[card.controller];
+        const gyIds = new Set([...(ownerState?.gy || []), ...(ownerState?.banished || [])].map((c) => c.instanceId));
+        for (const [prevId, pEntry] of prev.cards.entries()) {
+          if (pEntry.controller === card.controller && (pEntry.zone === 'MMZ' || pEntry.zone === 'EMZ') && gyIds.has(prevId)) {
+            if (isValidRect(pEntry.rect)) tributedRects.push(pEntry.rect);
+          }
+        }
+      }
       if (card.frame === MONSTER_FRAMES.FUSION) spawnFusionSummonVfx(toRect, cardEl, [], 0, null, card);
       else if (card.frame === MONSTER_FRAMES.SYNCHRO) spawnSynchroSummonVfx(toRect, cardEl, [], 0, null, card);
       else if (card.frame === MONSTER_FRAMES.XYZ) spawnXyzSummonVfx(toRect, cardEl, [], 0, null, card);
       else if (card.frame === MONSTER_FRAMES.LINK) spawnLinkSummonVfx(toRect, cardEl, [], 0, null, card);
       else if (card.frame === 'RITUAL') spawnRitualSummonVfx(toRect, cardEl, [], 0, null, card);
+      else if (isLegacyTribute && tributedRects.length > 0) spawnTributeSummonVfx(toRect, cardEl, tributedRects, 0, null, card);
       else if (isBossMonster(card)) {
         const c = rectCenter(toRect);
         if (c) vfx3d.playSummonSlam3d(c.x, c.y, '#f5c542');

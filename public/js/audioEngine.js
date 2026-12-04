@@ -350,6 +350,13 @@ class MasterDuelAudioEngine {
       this._osc({ freq: 659.25, duration: 0.65, delay: 0.28, type: 'sine', gain: 0.075, attack: 0.01, pan, priority: 1 });
       this._osc({ freq: 132, endFreq: 40, duration: 0.42, delay: 0.58, type: 'sine', gain: 0.23, attack: 0.005, pan, priority: 2 });
       this._osc({ freq: jitter(880, 0.012), duration: 0.55, delay: 0.58, type: 'triangle', gain: 0.075, pan, priority: 2 });
+    } else if (k === 'TRIBUTE') {
+      // Rising golden sacrifice harmonic sweep + resonant imperial impact + crystalline chime (5 voices <= 10 mobile budget)
+      this._noise({ duration: 0.48, gain: 0.095, filterType: 'bandpass', freq: 440, endFreq: 2100, Q: 2.2, pan, priority: 1 });
+      this._osc({ freq: 293.66, endFreq: 440, duration: 0.46, delay: 0.02, type: 'triangle', gain: 0.075, attack: 0.04, filterFreq: 1600, pan, priority: 1 });
+      this._osc({ freq: 440, endFreq: 659.25, duration: 0.44, delay: 0.12, type: 'triangle', gain: 0.075, attack: 0.03, filterFreq: 1850, pan, priority: 1 });
+      this._osc({ freq: 136, endFreq: 42, duration: 0.42, delay: 0.54, type: 'sine', gain: 0.24, attack: 0.005, pan, priority: 2 });
+      this._osc({ freq: jitter(880, 0.012), duration: 0.52, delay: 0.55, type: 'sine', gain: 0.075, attack: 0.006, pan, priority: 1 });
     } else if (k === 'PENDULUM') {
       // Twin stereo chime sweep
       this._osc({ freq: 587.33, endFreq: 880, duration: 0.3, type: 'sine', gain: 0.08, pan: -0.5, priority: 1 });
@@ -509,6 +516,8 @@ class MasterDuelAudioEngine {
       case 'card.set': this.playCardSet(pos); return true;
       case 'card.flip': this.playCardFlip(pos); return true;
       case 'summon.normal': this.playSummon('NORMAL', pos, Boolean(safeOpts.isBoss)); return true;
+      case 'summon.tribute':
+      case 'tribute': this.playSummon('TRIBUTE', pos, Boolean(safeOpts.isBoss)); return true;
       case 'summon.special': this.playSummon('SPECIAL', pos, Boolean(safeOpts.isBoss)); return true;
       case 'summon.fusion': this.playSummon('FUSION', pos, Boolean(safeOpts.isBoss)); return true;
       case 'summon.synchro': this.playSummon('SYNCHRO', pos, Boolean(safeOpts.isBoss)); return true;

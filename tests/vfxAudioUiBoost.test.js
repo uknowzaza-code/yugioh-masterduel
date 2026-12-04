@@ -265,12 +265,12 @@ test('CSS, HTML, cardAnimations.js, and app.js preserve UI/VFX/A11y contracts an
   assert.ok(appJs.includes('entry.rafId !== null && entry.target === clampedTarget'));
 });
 
-test('SUMMON_CINEMATIC_SPECS defines distinct multi-beat specs for RITUAL, FUSION, SYNCHRO, and XYZ', async () => {
+test('SUMMON_CINEMATIC_SPECS defines distinct multi-beat specs for RITUAL, FUSION, SYNCHRO, XYZ, and TRIBUTE', async () => {
   const { SUMMON_CINEMATIC_SPECS, playSummonCinematic } = await import('../public/js/summonCinematics.js');
   assert.equal(typeof playSummonCinematic, 'function');
   assert.ok(SUMMON_CINEMATIC_SPECS && typeof SUMMON_CINEMATIC_SPECS === 'object');
 
-  const types = ['RITUAL', 'FUSION', 'SYNCHRO', 'XYZ'];
+  const types = ['RITUAL', 'FUSION', 'SYNCHRO', 'XYZ', 'TRIBUTE'];
   const stageEffects = new Set();
   const accents = new Set();
   for (const kind of types) {
@@ -284,13 +284,13 @@ test('SUMMON_CINEMATIC_SPECS defines distinct multi-beat specs for RITUAL, FUSIO
     stageEffects.add(spec.stageEffect);
     accents.add(spec.accent);
   }
-  assert.equal(stageEffects.size, 4, 'Each summon type must have a distinct stageEffect');
-  assert.equal(accents.size, 4, 'Each summon type must have a distinct accent');
+  assert.equal(stageEffects.size, 5, 'Each summon type must have a distinct stageEffect');
+  assert.equal(accents.size, 5, 'Each summon type must have a distinct accent');
 });
 
 test('playSummonCinematic spawns multi-beat VFX within PC/Mobile caps, handles reduced-motion, and ignores NaN coords', async () => {
   const { playSummonCinematic } = await import('../public/js/summonCinematics.js');
-  const types = ['RITUAL', 'FUSION', 'SYNCHRO', 'XYZ'];
+  const types = ['RITUAL', 'FUSION', 'SYNCHRO', 'XYZ', 'TRIBUTE'];
 
   // PC (1440): <= 260 active particles, effects > 0, _tick() safe
   withMockBrowser({ width: 1440, reducedMotion: false }, () => {
@@ -365,8 +365,23 @@ test('cardAnimations.js integrates playSummonCinematic while preserving Test 19a
   assert.ok(animJs.includes('const TURN_BANNER_DURATION_MS = 1500;'), 'Test 20 invariant must be preserved');
 });
 
-test('audioEngine.playSummon handles RITUAL, FUSION, SYNCHRO, XYZ cleanly and respects mobile voice budget discipline', () => {
-  const types = ['RITUAL', 'FUSION', 'SYNCHRO', 'XYZ'];
+test('cardAnimations.js anchors field VFX to zone slot, pre-consumes arrival MOVEs, and dispatches Tribute Summon cinematic', () => {
+  const animJs = fs.readFileSync('public/js/cardAnimations.js', 'utf8');
+  const resolveStart = animJs.indexOf('function resolveLiveRect(');
+  const resolveEnd = animJs.indexOf('function animateElementFlight(');
+  assert.ok(resolveStart >= 0 && resolveEnd > resolveStart);
+  const resolveBody = animJs.slice(resolveStart, resolveEnd);
+  const slotIdx = resolveBody.indexOf('resolveZoneSlotEl(');
+  const cardIdx = resolveBody.indexOf('resolveLiveCardEl(');
+  assert.ok(slotIdx > 0 && cardIdx > slotIdx, 'resolveLiveRect must prefer resolveZoneSlotEl for field zones before resolveLiveCardEl');
+
+  assert.ok(animJs.includes('summonOriginMap'), 'playEventDrivenAnimations must pre-consume arrival MOVEs into summonOriginMap');
+  assert.ok(animJs.includes('spawnTributeSummonVfx'), 'cardAnimations.js must define and dispatch spawnTributeSummonVfx');
+  assert.match(animJs, /mats\.length > 0 && ev\.summonKind === 'NORMAL'[\s\S]*?spawnTributeSummonVfx\(/);
+});
+
+test('audioEngine.playSummon handles RITUAL, FUSION, SYNCHRO, XYZ, TRIBUTE cleanly and respects mobile voice budget discipline', () => {
+  const types = ['RITUAL', 'FUSION', 'SYNCHRO', 'XYZ', 'TRIBUTE'];
 
   withMockBrowser({ width: 390 }, () => {
     assert.equal(sfx.maxVoices, 10, 'Mobile voice budget must remain 10');
@@ -411,6 +426,9 @@ test('audioEngine.playSummon handles RITUAL, FUSION, SYNCHRO, XYZ cleanly and re
           `Mobile ${kind} boss playSummon spawned ${sfx.activeVoices} voices, exceeding mobile budget ${sfx.maxVoices}`
         );
       }
+      sfx.activeVoices = 0;
+      assert.equal(sfx.play('summon.tribute', { xOrRect: 195, isBoss: true }), true);
+      assert.ok(sfx.activeVoices <= sfx.maxVoices, 'summon.tribute router must respect mobile voice budget');
     } finally {
       sfx.ensureCtx = prevEnsureCtx;
       sfx._trackVoice = prevTrackVoice;

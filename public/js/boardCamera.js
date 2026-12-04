@@ -12,6 +12,8 @@ import {
   getResponsiveCameraDefaults,
   applyPanDelta,
   applyTiltDelta,
+  applyZoomDelta,
+  setCameraZoom,
   isCameraModified,
   normalizeAutoReturnMs,
   resetCamera,
@@ -163,11 +165,13 @@ function applyCameraToDom(playmatEl) {
       el.style.setProperty('--board-ty', `${cameraState.ty.toFixed(1)}px`);
       el.style.setProperty('--board-rx', `${cameraState.rx.toFixed(2)}deg`);
       el.style.setProperty('--board-ry', `${cameraState.ry.toFixed(2)}deg`);
+      el.style.setProperty('--board-scale', `${(cameraState.scale ?? cameraState.defaultScale).toFixed(3)}`);
     } else {
       el.style.removeProperty('--board-tx');
       el.style.removeProperty('--board-ty');
       el.style.removeProperty('--board-rx');
       el.style.removeProperty('--board-ry');
+      el.style.removeProperty('--board-scale');
     }
   }
 
@@ -175,6 +179,11 @@ function applyCameraToDom(playmatEl) {
     const activeModified = modified && isViewport3dEligible() && document.body.classList.contains('duel-3d-enabled');
     document.body.classList.toggle('is-board-camera-modified', activeModified);
     document.body.classList.toggle('board-camera-mode-pan', cameraState.mode === 'pan');
+    const currentScale = cameraState.scale ?? cameraState.defaultScale;
+    const zoomOutBtn = document.getElementById('btn-board-zoom-out');
+    const zoomInBtn = document.getElementById('btn-board-zoom-in');
+    if (zoomOutBtn) zoomOutBtn.disabled = currentScale <= BOARD_CAMERA_LIMITS.ZOOM_MIN + 0.001;
+    if (zoomInBtn) zoomInBtn.disabled = currentScale >= BOARD_CAMERA_LIMITS.ZOOM_MAX - 0.001;
   }
 
   return modified;
@@ -207,6 +216,18 @@ export function syncBoardCameraLabels(lang = resolveLang()) {
   if (resetLabel) {
     resetLabel.textContent = t(safeLang, 'boardCamReset');
   }
+  const zoomOutBtn = document.getElementById('btn-board-zoom-out');
+  const zoomInBtn = document.getElementById('btn-board-zoom-in');
+  if (zoomOutBtn) {
+    const title = t(safeLang, 'boardCamZoomOutTitle');
+    zoomOutBtn.setAttribute('title', title);
+    zoomOutBtn.setAttribute('aria-label', title);
+  }
+  if (zoomInBtn) {
+    const title = t(safeLang, 'boardCamZoomInTitle');
+    zoomInBtn.setAttribute('title', title);
+    zoomInBtn.setAttribute('aria-label', title);
+  }
 }
 
 export function shouldSuppressBoardClick() {
@@ -234,6 +255,44 @@ export function setBoardCameraMode(mode, { announce = false } = {}) {
     scheduleAutoReturn();
   }
   return nextMode;
+}
+
+export function zoomBoardCamera(deltaScale, { announce = false } = {}) {
+  if (!isViewport3dEligible() || !document.body?.classList.contains('duel-3d-enabled')) {
+    return { ...cameraState };
+  }
+  cameraState = applyZoomDelta(cameraState, deltaScale);
+  const modified = applyCameraToDom();
+  if (announce) {
+    const pct = Math.round((cameraState.scale ?? cameraState.defaultScale) * 100);
+    announceLive(t(resolveLang(), 'boardCamAnnounceZoom').replace('{pct}', String(pct)));
+  }
+  onCameraChangeCb?.({ phase: 'zoom', state: { ...cameraState }, modified });
+  if (modified) {
+    scheduleAutoReturn();
+  } else {
+    cancelAutoReturn();
+  }
+  return { ...cameraState };
+}
+
+export function setBoardCameraZoom(targetScale, { announce = false } = {}) {
+  if (!isViewport3dEligible() || !document.body?.classList.contains('duel-3d-enabled')) {
+    return { ...cameraState };
+  }
+  cameraState = setCameraZoom(cameraState, targetScale);
+  const modified = applyCameraToDom();
+  if (announce) {
+    const pct = Math.round((cameraState.scale ?? cameraState.defaultScale) * 100);
+    announceLive(t(resolveLang(), 'boardCamAnnounceZoom').replace('{pct}', String(pct)));
+  }
+  onCameraChangeCb?.({ phase: 'zoom', state: { ...cameraState }, modified });
+  if (modified) {
+    scheduleAutoReturn();
+  } else {
+    cancelAutoReturn();
+  }
+  return { ...cameraState };
 }
 
 export function resetBoardCamera({ announce = false } = {}) {
@@ -298,6 +357,8 @@ export function initBoardCamera({
   const battlefieldEl = document.querySelector('.battlefield-area');
   const playmatEl = document.getElementById('playmat-container');
   const modeBtn = document.getElementById('btn-board-camera-mode');
+  const zoomOutBtn = document.getElementById('btn-board-zoom-out');
+  const zoomInBtn = document.getElementById('btn-board-zoom-in');
   const resetBtn = document.getElementById('btn-reset-board-camera');
 
   applyCameraToDom(playmatEl);
@@ -542,13 +603,26 @@ export function initBoardCamera({
   };
 
   const handleKeyDown = (ev) => {
-    if (ev.key !== 'r' && ev.key !== 'R') return;
-    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const activeEl = document.activeElement;
     const tag = activeEl?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) return;
     if (document.querySelector('dialog[open]')) return;
     if (!isBoardCameraActive()) return;
+
+    if (ev.key === '+' || ev.key === '=') {
+      ev.preventDefault();
+      onButtonSfxCb?.();
+      zoomBoardCamera(BOARD_CAMERA_LIMITS.ZOOM_STEP, { announce: true });
+      return;
+    }
+    if (ev.key === '-' || ev.key === '_') {
+      ev.preventDefault();
+      onButtonSfxCb?.();
+      zoomBoardCamera(-BOARD_CAMERA_LIMITS.ZOOM_STEP, { announce: true });
+      return;
+    }
+    if ((ev.key !== 'r' && ev.key !== 'R' && ev.key !== '0') || ev.shiftKey) return;
     if (!isCameraModified(cameraState)) return;
 
     ev.preventDefault();
@@ -556,11 +630,78 @@ export function initBoardCamera({
     resetBoardCamera({ announce: true });
   };
 
+  const handleWheel = (ev) => {
+    if (!isBoardCameraActive()) return;
+    if (ev.target?.closest?.(HARD_EXCLUDED_SELECTOR)) return;
+    if (!Number.isFinite(ev.deltaY) || ev.deltaY === 0) return;
+    ev.preventDefault();
+    cancelAutoReturn();
+    const rawDelta = -ev.deltaY * BOARD_CAMERA_LIMITS.ZOOM_WHEEL_SENSITIVITY;
+    const clampedDelta = Math.max(-0.18, Math.min(0.18, rawDelta));
+    zoomBoardCamera(clampedDelta);
+  };
+
+  // Two-finger touch pinch-to-zoom on battlefield
+  const touchPointers = new Map();
+  let lastPinchDist = null;
+  const getPinchDist = () => {
+    const pts = Array.from(touchPointers.values());
+    if (pts.length < 2) return null;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  };
+  const handleTouchPointerDown = (ev) => {
+    if (ev.pointerType !== 'touch' || !isBoardCameraActive()) return;
+    if (ev.target?.closest?.(HARD_EXCLUDED_SELECTOR)) return;
+    touchPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (touchPointers.size === 2) {
+      cancelAutoReturn();
+      if (typeof activeDragAbort === 'function') {
+        activeDragAbort();
+      }
+      lastPinchDist = getPinchDist();
+    }
+  };
+  const handleTouchPointerMove = (ev) => {
+    if (ev.pointerType !== 'touch' || !touchPointers.has(ev.pointerId)) return;
+    touchPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (touchPointers.size === 2) {
+      const dist = getPinchDist();
+      if (dist !== null && lastPinchDist !== null && lastPinchDist > 10) {
+        const deltaScale = ((dist - lastPinchDist) / lastPinchDist) * 0.9;
+        if (Math.abs(deltaScale) > 0.002) {
+          zoomBoardCamera(deltaScale);
+        }
+      }
+      lastPinchDist = dist;
+    }
+  };
+  const handleTouchPointerUp = (ev) => {
+    if (touchPointers.has(ev.pointerId)) {
+      touchPointers.delete(ev.pointerId);
+      if (touchPointers.size < 2) {
+        lastPinchDist = null;
+        if (isCameraModified(cameraState)) scheduleAutoReturn();
+      }
+    }
+  };
+
   const handleModeClick = (ev) => {
     ev.stopPropagation();
     const next = cameraState.mode === 'pan' ? 'rotate' : 'pan';
     onButtonSfxCb?.();
     setBoardCameraMode(next, { announce: true });
+  };
+
+  const handleZoomOutClick = (ev) => {
+    ev.stopPropagation();
+    onButtonSfxCb?.();
+    zoomBoardCamera(-BOARD_CAMERA_LIMITS.ZOOM_STEP, { announce: true });
+  };
+
+  const handleZoomInClick = (ev) => {
+    ev.stopPropagation();
+    onButtonSfxCb?.();
+    zoomBoardCamera(BOARD_CAMERA_LIMITS.ZOOM_STEP, { announce: true });
   };
 
   const handleResetClick = (ev) => {
@@ -589,11 +730,18 @@ export function initBoardCamera({
   document.addEventListener('pointerdown', handleCapturePointerDown, true);
   document.addEventListener('click', handleCaptureClick, true);
   battlefieldEl.addEventListener('pointerdown', handlePointerDown);
+  battlefieldEl.addEventListener('pointerdown', handleTouchPointerDown);
+  battlefieldEl.addEventListener('wheel', handleWheel, { passive: false });
   battlefieldEl.addEventListener('auxclick', handleAuxClick);
   battlefieldEl.addEventListener('dblclick', handleDblClick);
+  window.addEventListener('pointermove', handleTouchPointerMove, { passive: true });
+  window.addEventListener('pointerup', handleTouchPointerUp);
+  window.addEventListener('pointercancel', handleTouchPointerUp);
   document.addEventListener('keydown', handleKeyDown);
   window.addEventListener('resize', handleResize, { passive: true });
   modeBtn?.addEventListener('click', handleModeClick);
+  zoomOutBtn?.addEventListener('click', handleZoomOutClick);
+  zoomInBtn?.addEventListener('click', handleZoomInClick);
   resetBtn?.addEventListener('click', handleResetClick);
 
   const destroy = () => {
@@ -603,6 +751,8 @@ export function initBoardCamera({
       activeDragAbort();
     }
     isBoardDragging = false;
+    touchPointers.clear();
+    lastPinchDist = null;
     cancelAutoReturn();
     if (resizeRafId !== null) {
       cancelAnimationFrame(resizeRafId);
@@ -617,11 +767,18 @@ export function initBoardCamera({
     document.removeEventListener('pointerdown', handleCapturePointerDown, true);
     document.removeEventListener('click', handleCaptureClick, true);
     battlefieldEl.removeEventListener('pointerdown', handlePointerDown);
+    battlefieldEl.removeEventListener('pointerdown', handleTouchPointerDown);
+    battlefieldEl.removeEventListener('wheel', handleWheel);
     battlefieldEl.removeEventListener('auxclick', handleAuxClick);
     battlefieldEl.removeEventListener('dblclick', handleDblClick);
+    window.removeEventListener('pointermove', handleTouchPointerMove);
+    window.removeEventListener('pointerup', handleTouchPointerUp);
+    window.removeEventListener('pointercancel', handleTouchPointerUp);
     document.removeEventListener('keydown', handleKeyDown);
     window.removeEventListener('resize', handleResize);
     modeBtn?.removeEventListener('click', handleModeClick);
+    zoomOutBtn?.removeEventListener('click', handleZoomOutClick);
+    zoomInBtn?.removeEventListener('click', handleZoomInClick);
     resetBtn?.removeEventListener('click', handleResetClick);
   };
 

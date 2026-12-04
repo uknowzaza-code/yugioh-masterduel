@@ -143,7 +143,12 @@ export const I18N_STRINGS = {
     boardCamResetTitle: 'รีเซ็ตมุมมองสนาม 3D (ดับเบิลคลิกพื้นที่ว่าง หรือกด R)',
     boardCamAnnounceReset: 'รีเซ็ตมุมมองสนามกลับเป็นค่าเริ่มต้นแล้ว',
     boardCamAnnounceModeRotate: 'โหมดลากสนาม: หมุนและเอียง',
-    boardCamAnnounceModePan: 'โหมดลากสนาม: เลื่อนตำแหน่ง'
+    boardCamAnnounceModePan: 'โหมดลากสนาม: เลื่อนตำแหน่ง',
+    boardCamZoomIn: 'ซูมเข้า',
+    boardCamZoomOut: 'ซูมออก',
+    boardCamZoomInTitle: 'ซูมเข้าสนาม 3D (กด + หรือเลื่อนลูกกลิ้งเมาส์)',
+    boardCamZoomOutTitle: 'ซูมออกสนาม 3D (กด - หรือเลื่อนลูกกลิ้งเมาส์)',
+    boardCamAnnounceZoom: 'ระดับซูมสนาม {pct}%'
   },
   en: {
     subtitle: '50 Master Duel Meta Decks • Authentic Chain System • Cross-Device Multiplayer',
@@ -285,7 +290,12 @@ export const I18N_STRINGS = {
     boardCamResetTitle: 'Reset 3D Playmat View (Double-click empty mat or press R)',
     boardCamAnnounceReset: 'Playmat view reset to default',
     boardCamAnnounceModeRotate: 'Board drag mode: Rotate and tilt',
-    boardCamAnnounceModePan: 'Board drag mode: Move and pan'
+    boardCamAnnounceModePan: 'Board drag mode: Move and pan',
+    boardCamZoomIn: 'Zoom In',
+    boardCamZoomOut: 'Zoom Out',
+    boardCamZoomInTitle: 'Zoom In 3D Playmat (+ key or mouse wheel)',
+    boardCamZoomOutTitle: 'Zoom Out 3D Playmat (- key or mouse wheel)',
+    boardCamAnnounceZoom: 'Playmat zoom {pct}%'
   }
 };
 

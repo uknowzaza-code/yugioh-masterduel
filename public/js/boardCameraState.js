@@ -17,7 +17,12 @@ export const BOARD_CAMERA_LIMITS = Object.freeze({
   SENSITIVITY_TILT_X: 0.22,
   SENSITIVITY_ORBIT_Y: 0.22,
   SENSITIVITY_PAN: 1.0,
-  MODIFIED_EPSILON: 0.05
+  MODIFIED_EPSILON: 0.05,
+  ZOOM_MIN: 0.65,
+  ZOOM_MAX: 1.55,
+  ZOOM_STEP: 0.12,
+  ZOOM_WHEEL_SENSITIVITY: 0.0012,
+  ZOOM_EPSILON: 0.005
 });
 
 export const BOARD_CAMERA_PRESETS = Object.freeze({
@@ -115,6 +120,7 @@ export function createBoardCameraState({
     ty: 0,
     rx: safeDefaultRx,
     ry: 0,
+    scale: safeDefaultScale,
     defaultRx: safeDefaultRx,
     defaultScale: safeDefaultScale,
     mode: mode === 'pan' ? 'pan' : 'rotate'
@@ -182,7 +188,37 @@ export function applyTiltDelta(state, dx, dy, limits = BOARD_CAMERA_LIMITS) {
 }
 
 /**
- * Check whether the board camera has been moved or tilted away from its default view.
+ * Apply a relative zoom delta to the board scale and clamp into [ZOOM_MIN, ZOOM_MAX].
+ * @param {ReturnType<typeof createBoardCameraState>} state
+ * @param {number} deltaScale
+ * @param {typeof BOARD_CAMERA_LIMITS} [limits]
+ */
+export function applyZoomDelta(state, deltaScale, limits = BOARD_CAMERA_LIMITS) {
+  const safeDelta = Number.isFinite(deltaScale) ? deltaScale : 0;
+  const minZoom = limits?.ZOOM_MIN ?? BOARD_CAMERA_LIMITS.ZOOM_MIN;
+  const maxZoom = limits?.ZOOM_MAX ?? BOARD_CAMERA_LIMITS.ZOOM_MAX;
+  const baseScale = Number.isFinite(state?.scale) ? state.scale : (state?.defaultScale ?? BOARD_CAMERA_PRESETS.desktop.defaultScale);
+  const scale = clamp(baseScale + safeDelta, minZoom, maxZoom);
+  return { ...state, scale };
+}
+
+/**
+ * Set an explicit board zoom scale clamped into [ZOOM_MIN, ZOOM_MAX].
+ * @param {ReturnType<typeof createBoardCameraState>} state
+ * @param {number} targetScale
+ * @param {typeof BOARD_CAMERA_LIMITS} [limits]
+ */
+export function setCameraZoom(state, targetScale, limits = BOARD_CAMERA_LIMITS) {
+  const minZoom = limits?.ZOOM_MIN ?? BOARD_CAMERA_LIMITS.ZOOM_MIN;
+  const maxZoom = limits?.ZOOM_MAX ?? BOARD_CAMERA_LIMITS.ZOOM_MAX;
+  const fallback = state?.defaultScale ?? BOARD_CAMERA_PRESETS.desktop.defaultScale;
+  const raw = Number.isFinite(targetScale) ? targetScale : fallback;
+  const scale = clamp(raw, minZoom, maxZoom);
+  return { ...state, scale };
+}
+
+/**
+ * Check whether the board camera has been moved, tilted, or zoomed away from its default view.
  * @param {ReturnType<typeof createBoardCameraState>} state
  * @param {number} [epsilon]
  * @returns {boolean}
@@ -190,16 +226,19 @@ export function applyTiltDelta(state, dx, dy, limits = BOARD_CAMERA_LIMITS) {
 export function isCameraModified(state, epsilon = BOARD_CAMERA_LIMITS.MODIFIED_EPSILON) {
   if (!state) return false;
   const eps = Number.isFinite(epsilon) && epsilon >= 0 ? epsilon : BOARD_CAMERA_LIMITS.MODIFIED_EPSILON;
+  const zoomEps = BOARD_CAMERA_LIMITS.ZOOM_EPSILON;
+  const currentScale = Number.isFinite(state.scale) ? state.scale : state.defaultScale;
   return (
     Math.abs(state.tx) > eps ||
     Math.abs(state.ty) > eps ||
     Math.abs(state.rx - state.defaultRx) > eps ||
-    Math.abs(state.ry) > eps
+    Math.abs(state.ry) > eps ||
+    Math.abs(currentScale - state.defaultScale) > zoomEps
   );
 }
 
 /**
- * Reset camera pan and tilt back to the current breakpoint defaults.
+ * Reset camera pan, tilt, and zoom back to the current breakpoint defaults.
  * Preserves the selected drag mode ('rotate' | 'pan').
  * @param {ReturnType<typeof createBoardCameraState>} state
  */
@@ -209,13 +248,14 @@ export function resetCamera(state) {
     tx: 0,
     ty: 0,
     rx: state.defaultRx,
-    ry: 0
+    ry: 0,
+    scale: state.defaultScale
   };
 }
 
 /**
  * Update responsive defaults (e.g. on viewport resize across breakpoints).
- * If the camera is unmodified, rx tracks the new defaultRx cleanly.
+ * If the camera is unmodified, rx and scale track the new defaults cleanly.
  * @param {ReturnType<typeof createBoardCameraState>} state
  * @param {{ defaultRx?: number, defaultScale?: number }} nextDefaults
  */
@@ -229,6 +269,7 @@ export function updateCameraDefaults(state, { defaultRx, defaultScale } = {}) {
   const nextDefaultScale = Number.isFinite(defaultScale) && defaultScale > 0
     ? defaultScale
     : state.defaultScale;
+  const currentScale = Number.isFinite(state.scale) ? state.scale : nextDefaultScale;
 
   return {
     ...state,
@@ -236,6 +277,9 @@ export function updateCameraDefaults(state, { defaultRx, defaultScale } = {}) {
     defaultScale: nextDefaultScale,
     rx: wasModified
       ? clamp(state.rx, BOARD_CAMERA_LIMITS.TILT_X_MIN, BOARD_CAMERA_LIMITS.TILT_X_MAX)
-      : nextDefaultRx
+      : nextDefaultRx,
+    scale: wasModified
+      ? clamp(currentScale, BOARD_CAMERA_LIMITS.ZOOM_MIN, BOARD_CAMERA_LIMITS.ZOOM_MAX)
+      : nextDefaultScale
   };
 }

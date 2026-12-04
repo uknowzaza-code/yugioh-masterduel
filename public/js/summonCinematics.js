@@ -61,6 +61,19 @@ export const SUMMON_CINEMATIC_SPECS = Object.freeze({
     secondary: '#6366f1',
     glow: '#a855f7',
     stageEffect: 'xyzOverlayStage'
+  }),
+  TRIBUTE: Object.freeze({
+    frame: 'TRIBUTE',
+    label: 'TRIBUTE SUMMON',
+    durationMs: 1380,
+    anticipationMs: 200,
+    stageStartMs: 0,
+    burstMs: 540,
+    slamDelayMs: 560,
+    accent: '#f59e0b',
+    secondary: '#facc15',
+    glow: '#fef3c7',
+    stageEffect: 'tributePillarStage'
   })
 });
 
@@ -68,7 +81,8 @@ const STAGE_METHOD_BY_FRAME = Object.freeze({
   RITUAL: 'playRitual3d',
   FUSION: 'playFusion3d',
   SYNCHRO: 'playSynchro3d',
-  XYZ: 'playXyz3d'
+  XYZ: 'playXyz3d',
+  TRIBUTE: 'playTribute3d'
 });
 
 function prefersReducedMotion() {
@@ -105,13 +119,18 @@ export function playSummonCinematic(frame, options = {}) {
   const method = STAGE_METHOD_BY_FRAME[normFrame];
 
   if (vfxEngine && typeof vfxEngine[method] === 'function') {
-    vfxEngine[method](cx, cy, materialPoints, {
+    const stageOpts = {
       stageCinematic: true,
       levelOrRank,
       isBoss: Boolean(isBoss),
       cardName,
       spec
-    });
+    };
+    if (normFrame === 'TRIBUTE') {
+      vfxEngine.playTribute3d(materialPoints, cx, cy, spec.accent, stageOpts);
+    } else {
+      vfxEngine[method](cx, cy, materialPoints, stageOpts);
+    }
   }
 
   audioEngine?.playSummon?.(normFrame, rect ?? cx, Boolean(isBoss));

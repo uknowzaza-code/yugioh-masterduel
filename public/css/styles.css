@@ -7456,8 +7456,14 @@ dialog.rps-dialog::backdrop {
 }
 
 .duel-command-rail .btn-board-camera-mode,
+.duel-command-rail .btn-board-camera-zoom,
 .duel-command-rail .btn-board-camera-reset {
   display: none;
+}
+
+.duel-command-rail .btn-board-camera-zoom:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .btn-board-camera-mode .icon-cam-pan {
@@ -7511,7 +7517,8 @@ dialog.rps-dialog::backdrop {
 
 /* Interactive 3D Playmat Camera Controls (active only in 3D View with min-height: 541px) */
 @media (min-height: 541px) {
-  body.duel-3d-enabled .duel-command-rail .btn-board-camera-mode {
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-mode,
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-zoom {
     display: inline-flex;
   }
 
@@ -8289,6 +8296,7 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .duel-command-rail .btn-board-camera-mode,
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-zoom,
   body.duel-3d-enabled .duel-command-rail .btn-board-camera-reset {
     min-height: 44px;
     padding: 6px 10px;

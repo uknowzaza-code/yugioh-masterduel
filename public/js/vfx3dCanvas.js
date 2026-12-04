@@ -614,6 +614,81 @@ class Vfx3dCanvasEngine {
     }
   }
 
+  _renderTributePillarStage(ctx, fx, t, vw, vh) {
+    const env = t < 0.15 ? t / 0.15 : (t > 0.78 ? (1 - t) / 0.22 : 1);
+    const sacrificeT = Math.min(1, t / 0.56);
+    const burst = t >= 0.36 ? Math.min(1, (t - 0.36) / 0.64) : 0;
+    const stageScale = Math.min(vw, vh);
+
+    // Beat 1: Warm amber-gold stage vignette + ascending golden sacrifice columns at tributed origin points
+    this._drawStageVignette(ctx, vw, vh, fx.cx, fx.cy, 'rgba(66, 32, 6, 0.72)', env * 0.42);
+    const rawPts = Array.isArray(fx.materialPoints) && fx.materialPoints.length > 0
+      ? fx.materialPoints.slice(0, 4)
+      : [
+          { x: fx.cx - Math.min(90, stageScale * 0.12), y: fx.cy + 26 },
+          { x: fx.cx + Math.min(90, stageScale * 0.12), y: fx.cy + 26 }
+        ];
+    if (sacrificeT < 1) {
+      const colAlpha = Math.sin(sacrificeT * Math.PI) * 0.85;
+      const colH = 56 + easeOutCubic(sacrificeT) * 90;
+      for (let i = 0; i < rawPts.length; i++) {
+        const pt = rawPts[i];
+        const cg = ctx.createLinearGradient(pt.x, pt.y - colH, pt.x, pt.y + 18);
+        cg.addColorStop(0, 'rgba(254, 243, 199, 0)');
+        cg.addColorStop(0.5, 'rgba(250, 204, 21, 0.88)');
+        cg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.save();
+        ctx.globalAlpha = colAlpha;
+        ctx.fillStyle = cg;
+        ctx.fillRect(pt.x - 10, pt.y - colH, 20, colH + 18);
+        ctx.restore();
+      }
+    }
+
+    // Beat 2: Imperial golden seal + rotating 4-point diamond crest + converging tribute orbs at (fx.cx, fx.cy)
+    const sealR = Math.max(54, stageScale * 0.18) * (0.74 + easeOutCubic(Math.min(1, t * 1.35)) * 0.32 + burst * 0.2);
+    this._drawTilted3dRing(ctx, fx.cx, fx.cy, sealR * 1.12, 0.96, t * 3.0, 0, '#f59e0b', 2.8, env * 0.88, [10, 5]);
+    this._drawTilted3dRing(ctx, fx.cx, fx.cy, sealR * 0.84, 0.96, -t * 3.8, 0, '#fef3c7', 1.6, env * 0.72);
+    this._drawTilted3dPolygon(ctx, fx.cx, fx.cy, sealR * 0.88, 4, 0.96, t * 2.4, '#facc15', 2.2, env * 0.86);
+
+    if (sacrificeT < 1) {
+      const orbCount = Math.max(2, Math.min(4, rawPts.length));
+      const orbitR = Math.max(10, sealR * (1.02 - easeOutCubic(sacrificeT) * 0.86));
+      for (let i = 0; i < orbCount; i++) {
+        const a = (i / orbCount) * TWO_PI + t * 7.2;
+        const pt = project3d(fx.cx, fx.cy, Math.cos(a) * orbitR, Math.sin(a) * orbitR * 0.56, Math.sin(a) * orbitR * 0.34);
+        ctx.save();
+        ctx.globalAlpha = Math.sin(sacrificeT * Math.PI) * 0.95;
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, Math.max(2, 6.4 * pt.scale), 0, TWO_PI);
+        ctx.fill();
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, Math.max(1.2, 3.0 * pt.scale), 0, TWO_PI);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Beat 3: Radiant golden descent pillar & impact shockwave centered on the summoned card
+    if (burst > 0) {
+      const beamAlpha = Math.sin(burst * Math.PI) * 0.84;
+      const bw = 28 + easeOutExpo(burst) * 54;
+      const bg = ctx.createLinearGradient(fx.cx, 0, fx.cx, vh);
+      bg.addColorStop(0, 'rgba(245, 158, 11, 0)');
+      bg.addColorStop(0.44, 'rgba(250, 204, 21, 0.8)');
+      bg.addColorStop(0.55, 'rgba(254, 243, 199, 0.95)');
+      bg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.save();
+      ctx.globalAlpha = beamAlpha;
+      ctx.fillStyle = bg;
+      ctx.fillRect(fx.cx - bw * 0.5, 0, bw, vh);
+      ctx.restore();
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, 24 + easeOutExpo(burst) * stageScale * 0.36, 0.94, burst * 3.6, 0, '#fef3c7', 3.4 * (1 - burst) + 0.6, (1 - burst) * 0.94);
+    }
+  }
+
   _renderEffect(ctx, fx, t) {
     const e = easeOutCubic(t);
     const fadeOut = 1 - t;
@@ -904,6 +979,8 @@ class Vfx3dCanvasEngine {
       this._renderSynchroHighwayStage(ctx, fx, t, vw, vh);
     } else if (fx.type === 'xyzOverlayStage') {
       this._renderXyzOverlayStage(ctx, fx, t, vw, vh);
+    } else if (fx.type === 'tributePillarStage') {
+      this._renderTributePillarStage(ctx, fx, t, vw, vh);
     }
   }
 
@@ -989,13 +1066,37 @@ class Vfx3dCanvasEngine {
     this._wake();
   }
 
-  playTribute3d(materialPoints = [], cx, cy, color = '#facc15') {
+  playTribute3d(materialPoints = [], cx, cy, color = '#facc15', opts = {}) {
     if (prefersReducedMotion()) return;
     if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
-    this._spawnMaterialTrails(materialPoints, cx, cy, color);
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 86, color, age: 0, life: 0.78 });
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 56, color: '#ffffff', age: -0.08, life: 0.56 });
-    this._spawnBurst3d(cx, cy, 24, color, { speed: 220, size: 3.4, life: 0.76, shape: 'spark' });
+    const safeMats = Array.isArray(materialPoints)
+      ? materialPoints.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).slice(0, 4)
+      : [];
+    this._spawnMaterialTrails(safeMats, cx, cy, color);
+    if (opts?.stageCinematic) {
+      const isBoss = Boolean(opts?.isBoss);
+      this.effects.push({
+        type: 'tributePillarStage',
+        cx,
+        cy,
+        materialPoints: safeMats,
+        materialCount: safeMats.length,
+        levelOrRank: opts?.levelOrRank || 0,
+        isBoss,
+        color,
+        age: 0,
+        life: 1.35
+      });
+      this.effects.push({ type: 'stageFlash', cx, cy, color: '#facc15', secondary: '#f59e0b', isBoss, age: -0.5, life: 0.3 });
+      this.effects.push({ type: 'slamRing', cx, cy, maxR: 100, color: '#f59e0b', age: -0.54, life: 0.68 });
+      this.effects.push({ type: 'slamRing', cx, cy, maxR: 66, color: '#fef3c7', age: -0.6, life: 0.56 });
+      this._spawnBurst3d(cx, cy, 24, '#f59e0b', { speed: 230, size: 3.4, life: 0.84, shape: 'spark' });
+      this._spawnBurst3d(cx, cy, 14, '#fef3c7', { speed: 185, size: 2.6, life: 0.72, shape: 'spark' });
+    } else {
+      this.effects.push({ type: 'slamRing', cx, cy, maxR: 86, color, age: 0, life: 0.78 });
+      this.effects.push({ type: 'slamRing', cx, cy, maxR: 56, color: '#ffffff', age: -0.08, life: 0.56 });
+      this._spawnBurst3d(cx, cy, 24, color, { speed: 220, size: 3.4, life: 0.76, shape: 'spark' });
+    }
     this._wake();
   }
 
