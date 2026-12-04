@@ -36,8 +36,16 @@ function getSvgArrowOverlay() {
           <stop offset="0%" stop-color="#86efac" />
           <stop offset="100%" stop-color="#22c55e" />
         </linearGradient>
+        <linearGradient id="atkArrowLethalGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#fef08a" />
+          <stop offset="48%" stop-color="#f97316" />
+          <stop offset="100%" stop-color="#ef4444" />
+        </linearGradient>
         <marker id="atkArrowHead" markerWidth="12" markerHeight="12" refX="8" refY="6" orient="auto">
           <path d="M1,1 L11,6 L1,11 L3.5,6 Z" fill="#22c55e" stroke="#dcfce7" stroke-width="0.9" />
+        </marker>
+        <marker id="atkArrowLethalHead" markerWidth="13" markerHeight="13" refX="8.5" refY="6.5" orient="auto">
+          <path d="M1,1 L12,6.5 L1,12 L3.8,6.5 Z" fill="#ef4444" stroke="#fef08a" stroke-width="1" />
         </marker>
       </defs>
       <line id="atk-arrow-glow" x1="0" y1="0" x2="0" y2="0" stroke="rgba(34,197,94,0.45)" stroke-width="14" stroke-linecap="round" />
@@ -46,6 +54,18 @@ function getSvgArrowOverlay() {
     document.body.appendChild(svg);
   }
   return svg;
+}
+
+function getLethalFloatingPill() {
+  let pill = document.getElementById('duel-lethal-warning-pill');
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.id = 'duel-lethal-warning-pill';
+    pill.className = 'duel-lethal-warning-pill hidden';
+    pill.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(pill);
+  }
+  return pill;
 }
 
 function getFloatingDragGhostLayer() {
@@ -77,11 +97,13 @@ export function enableCardDragToPlay(cardEl, config) {
     card,
     actions = [],
     attackInfo = null,
+    lethalInfo = null,
     lang = 'th',
     onInspect,
     onHidePopup,
     onShowChoicePopup,
-    onExecuteAction
+    onExecuteAction,
+    onLethalHover
   } = config;
 
   const hasHandOrFieldActions = actions.length > 0;
@@ -129,6 +151,7 @@ export function enableCardDragToPlay(cardEl, config) {
     let dragMode = null; // 'ATTACK' | 'CARD_MOVE'
     let ghostEl = null;
     let currentHoverEl = null;
+    let wasLethalHover = false;
     let markedElements = [];
     let rafId = null;
     let latestX = startX;
@@ -160,24 +183,45 @@ export function enableCardDragToPlay(cardEl, config) {
           const oppCard = document.querySelector(`.duel-card[data-instance-id="${targetId}"]`);
           const oppSlot = oppCard?.closest('.zone-slot, .emz-slot');
           if (oppSlot) {
+            const tEval = lethalInfo?.targetMap?.get(targetId);
+            const isTargetLethal = Boolean(tEval?.isLethal);
             markTarget(oppSlot, 'drop-target-attack', {
               'data-drop-kind': 'ATTACK_MONSTER',
               'data-drop-target-id': targetId,
-              'data-drop-hint': lang === 'en' ? 'Attack' : 'โจมตี'
+              'data-drop-hint': isTargetLethal
+                ? `⚠ ${lang === 'en' ? 'LETHAL' : 'ปิดเกม'} (-${tEval.expectedDamage})`
+                : (lang === 'en' ? 'Attack' : 'โจมตี')
             });
+            if (isTargetLethal) {
+              markTarget(oppSlot, 'drop-target-lethal', {
+                'data-lethal-damage': String(tEval.expectedDamage)
+              });
+            }
           }
         }
         if (normalizedAttackInfo.canDirectAttack) {
           const oppHud = document.querySelector('.opponent-hud');
           const oppGrid = document.getElementById('opp-mmz-grid');
+          const isDirectLethal = Boolean(lethalInfo?.directLethal);
+          const directHint = isDirectLethal
+            ? `⚠ ${lang === 'en' ? 'LETHAL DIRECT' : 'ปิดเกมโดยตรง'} (-${lethalInfo.directDamage})`
+            : (lang === 'en' ? 'Direct Attack' : 'โจมตีโดยตรง');
           markTarget(oppHud, 'drop-target-attack-direct', {
             'data-drop-kind': 'ATTACK_DIRECT',
-            'data-drop-hint': lang === 'en' ? 'Direct Attack' : 'โจมตีโดยตรง'
+            'data-drop-hint': directHint
           });
           markTarget(oppGrid, 'drop-target-attack-direct', {
             'data-drop-kind': 'ATTACK_DIRECT',
-            'data-drop-hint': lang === 'en' ? 'Direct Attack' : 'โจมตีโดยตรง'
+            'data-drop-hint': directHint
           });
+          if (isDirectLethal) {
+            markTarget(oppHud, 'drop-target-lethal', {
+              'data-lethal-damage': String(lethalInfo.directDamage)
+            });
+            markTarget(oppGrid, 'drop-target-lethal', {
+              'data-lethal-damage': String(lethalInfo.directDamage)
+            });
+          }
         }
         return;
       }
@@ -345,7 +389,39 @@ export function enableCardDragToPlay(cardEl, config) {
 
       if (dragMode === 'ATTACK' && cachedSvg) {
         const isCancelHover = target?.getAttribute('data-drop-kind') === 'ATTACK_CANCEL';
+        const isLethalHover = Boolean(!isCancelHover && target?.classList?.contains('drop-target-lethal'));
         cachedSvg.classList.toggle('is-cancel-hover', Boolean(isCancelHover));
+        cachedSvg.classList.toggle('is-lethal-hover', isLethalHover);
+
+        if (cachedCoreLine) {
+          cachedCoreLine.setAttribute('stroke', isLethalHover ? 'url(#atkArrowLethalGrad)' : 'url(#atkArrowGrad)');
+          cachedCoreLine.setAttribute('marker-end', isLethalHover ? 'url(#atkArrowLethalHead)' : 'url(#atkArrowHead)');
+        }
+        if (cachedGlowLine) {
+          cachedGlowLine.setAttribute('stroke', isLethalHover ? 'rgba(239, 68, 68, 0.58)' : 'rgba(34,197,94,0.45)');
+        }
+
+        document.querySelector('.opponent-hud')?.classList.toggle('is-lethal-locked', isLethalHover);
+        document.getElementById('opp-lp-wrapper')?.classList.toggle('is-lethal-locked', isLethalHover);
+
+        const pill = getLethalFloatingPill();
+        if (isLethalHover) {
+          const dmg = target.getAttribute('data-lethal-damage') || '';
+          const label = lang === 'en' ? 'LETHAL ATTACK' : 'โจมตีปิดเกม';
+          pill.textContent = dmg ? `⚠ ${label} • -${dmg} LP → 0 LP` : `⚠ ${label} → 0 LP`;
+          const vw = window.innerWidth || 1280;
+          const clampedX = Math.max(96, Math.min(vw - 96, clientX));
+          const clampedY = Math.max(44, clientY - 38);
+          pill.style.left = `${clampedX}px`;
+          pill.style.top = `${clampedY}px`;
+          pill.classList.remove('hidden');
+          if (!wasLethalHover) {
+            onLethalHover?.(target);
+          }
+        } else {
+          pill.classList.add('hidden');
+        }
+        wasLethalHover = isLethalHover;
       }
     };
 
@@ -397,8 +473,23 @@ export function enableCardDragToPlay(cardEl, config) {
       }
 
       const svg = cachedSvg || document.getElementById('duel-attack-arrow-svg');
-      svg?.classList.add('hidden');
-      svg?.classList.remove('is-cancel-hover');
+      if (svg) {
+        svg.classList.add('hidden');
+        svg.classList.remove('is-cancel-hover', 'is-lethal-hover');
+      }
+      const coreLine = cachedCoreLine || document.getElementById('atk-arrow-core');
+      if (coreLine) {
+        coreLine.setAttribute('stroke', 'url(#atkArrowGrad)');
+        coreLine.setAttribute('marker-end', 'url(#atkArrowHead)');
+      }
+      const glowLine = cachedGlowLine || document.getElementById('atk-arrow-glow');
+      if (glowLine) {
+        glowLine.setAttribute('stroke', 'rgba(34,197,94,0.45)');
+      }
+      document.querySelector('.opponent-hud')?.classList.remove('is-lethal-locked');
+      document.getElementById('opp-lp-wrapper')?.classList.remove('is-lethal-locked');
+      document.getElementById('duel-lethal-warning-pill')?.classList.add('hidden');
+      wasLethalHover = false;
       cachedSvg = null;
       cachedGlowLine = null;
       cachedCoreLine = null;

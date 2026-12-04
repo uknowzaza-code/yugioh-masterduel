@@ -419,6 +419,24 @@ class MasterDuelAudioEngine {
     this._osc({ freq: jitter(520, 0.03), endFreq: 1040, duration: 0.095, type: 'triangle', gain: 0.075, attack: 0.004, pan });
   }
 
+  playLethalWarning(xOrRect = null) {
+    const pan = this.xToPan(xOrRect);
+    // Crisp dual-ping metallic danger lock-on (2 priority-1 voices <= 10 mobile cap)
+    this._osc({ freq: 880, duration: 0.085, delay: 0, type: 'triangle', gain: 0.075, attack: 0.003, pan, priority: 1 });
+    this._osc({ freq: 1174.66, duration: 0.09, delay: 0.07, type: 'sine', gain: 0.085, attack: 0.003, pan, priority: 1 });
+  }
+
+  playLethalFinisher(xOrRect = null, isVictory = true) {
+    const pan = this.xToPan(xOrRect);
+    // 6-voice Master Duel finisher soundscape (4 priority-1 + 2 priority-2 <= 10 mobile cap)
+    this._osc({ freq: 240, endFreq: 860, duration: 0.22, delay: 0, type: 'sawtooth', gain: 0.07, attack: 0.006, filterFreq: 1800, pan, priority: 1 });
+    this._noise({ duration: 0.34, delay: 0.16, gain: 0.2, filterType: 'bandpass', freq: 2900, endFreq: 340, Q: 1.3, pan, priority: 1 });
+    this._osc({ freq: 165, endFreq: 30, duration: 0.56, delay: 0.16, type: 'sine', gain: 0.32, attack: 0.004, pan, priority: 2 });
+    this._osc({ freq: 132, endFreq: 42, duration: 0.24, delay: 0.17, type: 'sawtooth', gain: 0.11, filterFreq: 850, pan, priority: 1 });
+    this._osc({ freq: isVictory ? 587.33 : 233.08, duration: 0.68, delay: 0.2, type: 'triangle', gain: 0.1, attack: 0.008, pan, priority: 2 });
+    this._osc({ freq: isVictory ? 1174.66 : 311.13, duration: 0.52, delay: 0.24, type: 'sine', gain: 0.075, attack: 0.006, pan, priority: 1 });
+  }
+
   playAttack(isHeavy = false, xOrRect = null) {
     const pan = this.xToPan(xOrRect);
     // Blade slash whoosh + crunchy impact + sub punch
@@ -531,6 +549,8 @@ class MasterDuelAudioEngine {
       case 'trap.activate': this.playTrapActivate(pos); return true;
       case 'battle.declare': this.playBattleDeclare(pos); return true;
       case 'battle.hit': this.playAttack(Boolean(safeOpts.isHeavy), pos); return true;
+      case 'battle.lethal_warning': this.playLethalWarning(pos); return true;
+      case 'battle.lethal_hit': this.playLethalFinisher(pos, safeOpts.isVictory !== false); return true;
       case 'effect.negate': this.playNegate(pos); return true;
       case 'card.destroy': this.playDestroy(pos); return true;
       case 'card.banish': this.playBanish(pos); return true;

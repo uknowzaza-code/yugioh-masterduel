@@ -148,7 +148,15 @@ export const I18N_STRINGS = {
     boardCamZoomOut: 'ซูมออก',
     boardCamZoomInTitle: 'ซูมเข้าสนาม 3D (กด + หรือเลื่อนลูกกลิ้งเมาส์)',
     boardCamZoomOutTitle: 'ซูมออกสนาม 3D (กด - หรือเลื่อนลูกกลิ้งเมาส์)',
-    boardCamAnnounceZoom: 'ระดับซูมสนาม {pct}%'
+    boardCamAnnounceZoom: 'ระดับซูมสนาม {pct}%',
+    lethalBadge: 'ปิดเกม',
+    lethalDangerBadge: 'อันตราย!',
+    lethalDirectHint: 'ปิดเกมโดยตรง',
+    lethalAttackHint: 'ปิดเกม',
+    lethalWarningTitle: 'การโจมตีนี้สามารถปิดเกมได้ (ลด LP คู่แข่งเหลือ 0)',
+    lethalDangerTitle: 'คำเตือน: คู่แข่งมีมอนสเตอร์ที่สามารถโจมตีปิดเกมได้',
+    lethalFinisherBanner: 'ปิดฉากการดูเอล!',
+    lethalStrikeBanner: 'การโจมตีปิดเกม!'
   },
   en: {
     subtitle: '50 Master Duel Meta Decks • Authentic Chain System • Cross-Device Multiplayer',
@@ -295,7 +303,15 @@ export const I18N_STRINGS = {
     boardCamZoomOut: 'Zoom Out',
     boardCamZoomInTitle: 'Zoom In 3D Playmat (+ key or mouse wheel)',
     boardCamZoomOutTitle: 'Zoom Out 3D Playmat (- key or mouse wheel)',
-    boardCamAnnounceZoom: 'Playmat zoom {pct}%'
+    boardCamAnnounceZoom: 'Playmat zoom {pct}%',
+    lethalBadge: 'LETHAL',
+    lethalDangerBadge: 'DANGER!',
+    lethalDirectHint: 'LETHAL DIRECT',
+    lethalAttackHint: 'LETHAL',
+    lethalWarningTitle: 'Lethal attack! Reduces opponent LP to 0',
+    lethalDangerTitle: 'Warning: Opponent has a lethal attack on board',
+    lethalFinisherBanner: 'FINISHING BLOW!',
+    lethalStrikeBanner: 'LETHAL STRIKE!'
   }
 };
 

@@ -689,6 +689,142 @@ class Vfx3dCanvasEngine {
     }
   }
 
+  _renderLethalFinisherStage(ctx, fx, t, vw, vh) {
+    const stageScale = Math.min(vw, vh);
+    const lockT = Math.min(1, t / 0.32);
+    const slashT = t >= 0.22 ? Math.min(1, (t - 0.22) / 0.5) : 0;
+    const shockT = t >= 0.32 ? Math.min(1, (t - 0.32) / 0.68) : 0;
+    const env = t < 0.14 ? t / 0.14 : (t > 0.8 ? Math.max(0, (1 - t) / 0.2) : 1);
+
+    // Beat 1: Dark radial focus vignette + crimson-gold targeting reticle + charged lance beam
+    const vigR = Math.max(vw, vh) * 0.72;
+    const vig = ctx.createRadialGradient(fx.cx, fx.cy, 22, fx.cx, fx.cy, vigR);
+    vig.addColorStop(0, 'rgba(239, 68, 68, 0.16)');
+    vig.addColorStop(0.32, 'rgba(15, 10, 20, 0.45)');
+    vig.addColorStop(1, 'rgba(2, 6, 18, 0.74)');
+    ctx.save();
+    ctx.globalAlpha = env * 0.88;
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+
+    if (lockT < 1) {
+      const retAlpha = Math.sin(lockT * Math.PI) * 0.95;
+      const retR = 88 * (1.28 - easeOutCubic(lockT) * 0.52);
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, retR, 0.78, t * 8, 0, '#ef4444', 3.2, retAlpha, [12, 6]);
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, retR * 0.66, 0.78, -t * 10, 0, '#facc15', 2.0, retAlpha * 0.9);
+      ctx.save();
+      ctx.globalAlpha = retAlpha * 0.9;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        const r1 = retR * 0.8;
+        const r2 = retR * 1.24;
+        ctx.beginPath();
+        ctx.moveTo(fx.cx + Math.cos(a) * r1, fx.cy + Math.sin(a) * r1);
+        ctx.lineTo(fx.cx + Math.cos(a) * r2, fx.cy + Math.sin(a) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const headT = easeOutExpo(Math.min(1, lockT * 1.35));
+      const ex = fx.x1 + (fx.cx - fx.x1) * headT;
+      const ey = fx.y1 + (fx.cy - fx.y1) * headT;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, lockT * 2.2) * (1 - lockT * 0.35);
+      const beamGrad = ctx.createLinearGradient(fx.x1, fx.y1, ex, ey);
+      beamGrad.addColorStop(0, 'rgba(239, 68, 68, 0.15)');
+      beamGrad.addColorStop(0.55, '#ef4444');
+      beamGrad.addColorStop(0.85, '#facc15');
+      beamGrad.addColorStop(1, '#ffffff');
+      ctx.strokeStyle = beamGrad;
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(fx.x1, fx.y1);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(fx.x1, fx.y1);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Beat 2: Dual diagonal X crescent cross-slashes + 8-ray procedural shatter fracture lines
+    if (slashT > 0 && slashT < 1) {
+      const sProgress = easeOutExpo(Math.min(1, slashT * 1.55));
+      const sAlpha = slashT < 0.25 ? slashT / 0.25 : Math.max(0, (1 - slashT) / 0.75);
+      const slashLen = Math.max(105, stageScale * 0.22);
+      [-0.62, 0.62].forEach((angle, idx) => {
+        ctx.save();
+        ctx.translate(fx.cx, fx.cy);
+        ctx.rotate(angle);
+        ctx.globalAlpha = sAlpha;
+        const grad = ctx.createLinearGradient(-slashLen, 0, slashLen, 0);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(0.4, idx === 0 ? '#ef4444' : '#facc15');
+        grad.addColorStop(0.5, '#ffffff');
+        grad.addColorStop(0.6, idx === 0 ? '#facc15' : '#ef4444');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        const span = slashLen * sProgress;
+        const thick = 18 * (1 - slashT * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(-span, 0);
+        ctx.quadraticCurveTo(0, -thick, span, 0);
+        ctx.quadraticCurveTo(0, thick * 0.42, -span, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+
+      const rayMax = Math.max(90, stageScale * 0.28) * easeOutExpo(slashT);
+      ctx.save();
+      ctx.globalAlpha = sAlpha * 0.85;
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.2;
+      for (let r = 0; r < 8; r++) {
+        const baseA = (r / 8) * TWO_PI + 0.18;
+        const midR = rayMax * 0.48;
+        const jag = (r % 2 === 0 ? 1 : -1) * 0.14;
+        ctx.beginPath();
+        ctx.moveTo(fx.cx, fx.cy);
+        ctx.lineTo(fx.cx + Math.cos(baseA + jag) * midR, fx.cy + Math.sin(baseA + jag) * midR);
+        ctx.lineTo(fx.cx + Math.cos(baseA) * rayMax, fx.cy + Math.sin(baseA) * rayMax);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Beat 3: Expanding tilted 3D double shockwave rings + supernova core glow
+    if (shockT > 0) {
+      const shFade = 1 - shockT;
+      const ringR = 28 + easeOutExpo(shockT) * stageScale * 0.44;
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, ringR, 0.9, shockT * 3.8, 0, '#ef4444', 4.2 * shFade + 0.8, shFade * 0.94);
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, ringR * 0.72, 0.9, -shockT * 4.6, 0, '#fde047', 2.8 * shFade + 0.5, shFade * 0.88);
+      if (shockT < 0.65) {
+        const coreT = shockT / 0.65;
+        const coreR = 76 * (0.4 + coreT);
+        const cg = ctx.createRadialGradient(fx.cx, fx.cy, 2, fx.cx, fx.cy, coreR);
+        cg.addColorStop(0, '#ffffff');
+        cg.addColorStop(0.32, 'rgba(250, 204, 21, 0.88)');
+        cg.addColorStop(0.68, 'rgba(239, 68, 68, 0.55)');
+        cg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.save();
+        ctx.globalAlpha = Math.sin(coreT * Math.PI) * 0.92;
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(fx.cx, fx.cy, coreR, 0, TWO_PI);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
   _renderEffect(ctx, fx, t) {
     const e = easeOutCubic(t);
     const fadeOut = 1 - t;
@@ -953,10 +1089,10 @@ class Vfx3dCanvasEngine {
       ctx.globalAlpha = alpha * 0.9;
       const grad = ctx.createLinearGradient(sx, sy, ex, ey);
       grad.addColorStop(0, 'rgba(255,255,255,0)');
-      grad.addColorStop(0.65, fx.isDirect ? '#fb7185' : '#facc15');
-      grad.addColorStop(1, '#ffffff');
+      grad.addColorStop(0.65, fx.isLethal ? '#ef4444' : (fx.isDirect ? '#fb7185' : '#facc15'));
+      grad.addColorStop(1, fx.isLethal ? '#fef08a' : '#ffffff');
       ctx.strokeStyle = grad;
-      ctx.lineWidth = fx.isDirect ? 6 : 4.5;
+      ctx.lineWidth = fx.isLethal ? 9 : (fx.isDirect ? 6 : 4.5);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(sx, sy);
@@ -981,6 +1117,8 @@ class Vfx3dCanvasEngine {
       this._renderXyzOverlayStage(ctx, fx, t, vw, vh);
     } else if (fx.type === 'tributePillarStage') {
       this._renderTributePillarStage(ctx, fx, t, vw, vh);
+    } else if (fx.type === 'lethalFinisherStage') {
+      this._renderLethalFinisherStage(ctx, fx, t, vw, vh);
     }
   }
 
@@ -1136,10 +1274,41 @@ class Vfx3dCanvasEngine {
     this._wake();
   }
 
-  playAttackBeam3d(x1, y1, x2, y2, isDirect = false) {
+  playAttackBeam3d(x1, y1, x2, y2, isDirect = false, isLethal = false) {
     if (prefersReducedMotion()) return;
     if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) return;
-    this.effects.push({ type: 'attackBeam', x1, y1, x2, y2, isDirect, age: 0, life: 0.28 });
+    this.effects.push({ type: 'attackBeam', x1, y1, x2, y2, isDirect, isLethal: Boolean(isLethal), age: 0, life: 0.28 });
+    this._wake();
+  }
+
+  playLethalAttack3d(x1, y1, x2, y2, opts = {}) {
+    if (prefersReducedMotion()) return;
+    if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) return;
+    this.effects.push({
+      type: 'lethalFinisherStage',
+      x1,
+      y1,
+      cx: x2,
+      cy: y2,
+      isDirect: Boolean(opts?.isDirect),
+      isVictory: opts?.isVictory !== false,
+      age: 0,
+      life: 1.25
+    });
+    this.effects.push({
+      type: 'stageFlash',
+      cx: x2,
+      cy: y2,
+      color: '#ef4444',
+      secondary: '#facc15',
+      isBoss: true,
+      age: -0.22,
+      life: 0.36
+    });
+    this.effects.push({ type: 'slamRing', cx: x2, cy: y2, maxR: 132, color: '#ef4444', age: -0.24, life: 0.72 });
+    this.effects.push({ type: 'slamRing', cx: x2, cy: y2, maxR: 88, color: '#fde047', age: -0.32, life: 0.62 });
+    this._spawnBurst3d(x2, y2, 34, '#ef4444', { speed: 340, size: 4.0, life: 0.88, shape: 'shard' });
+    this._spawnBurst3d(x2, y2, 22, '#fde047', { speed: 270, size: 3.4, life: 0.78, shape: 'spark' });
     this._wake();
   }
 

@@ -34,6 +34,7 @@ import {
   getAttributeMeta,
   getCardBackSvgUrl
 } from '/js/cardArt.js';
+import { analyzeBoardLethalAttacks, evaluateAttackLethality, isBattleEventLethal } from '/js/lethalAttack.js';
 import {
   PLAYMATS,
   getSavedPlaymat,
@@ -191,8 +192,19 @@ const appState = {
   knownCardsById: new Map(),
   knownCardsByCode: new Map(),
   knownCardsByName: new Map(),
-  lingeringHud: null
+  lingeringHud: null,
+  pendingResultDialogTimer: null,
+  pendingResultDuelId: null,
+  pendingAttackAttackerId: null
 };
+
+function cancelPendingResultDialog() {
+  if (appState.pendingResultDialogTimer) {
+    clearTimeout(appState.pendingResultDialogTimer);
+    appState.pendingResultDialogTimer = null;
+  }
+  appState.pendingResultDuelId = null;
+}
 
 if (typeof document !== 'undefined' && document.documentElement) {
   document.documentElement.lang = appState.lang;
@@ -2710,12 +2722,19 @@ function renderDuelScreen(renderOpts = {}) {
       chainLinkMap.set(item.card.instanceId, item.chainLink);
     }
   }
-  const oppAttackTargetsSig = [...(opp.mmz || []), opp.emz, ...(opp.emzSlots || [])]
+  const oppAttackTargetsSig = [
+    ...(opp.mmz || []), opp.emz, ...(opp.emzSlots || [])
+  ]
     .filter(Boolean)
     .map((c) => `${c.instanceId}:${c.position}:${c.currentAtk ?? c.atk ?? 0}:${c.currentDef ?? c.def ?? 0}`)
-    .join(';');
+    .join(';') + `|LP:${opp.lp ?? 0}:${me.lp ?? 0}:${state.phase || ''}:${state.turnPlayer ?? 0}`;
   const isZonePickingActive = document.body.classList.contains('is-zone-picking') ? 1 : 0;
-  const renderCtx = { chainLinkMap, oppAttackTargetsSig, isZonePickingActive };
+  const lethalAnalysis = analyzeBoardLethalAttacks(state, legal, myIdx);
+  const renderCtx = { chainLinkMap, oppAttackTargetsSig, isZonePickingActive, lethalAnalysis };
+
+  if (state.phase !== PHASES.BP || state.pendingOcgPrompt?.promptType !== 'SELECT_CARD') {
+    appState.pendingAttackAttackerId = null;
+  }
 
   // 1. Update Player & Opponent HUDs
   const setTextIfChanged = (id, val) => {
@@ -2749,6 +2768,29 @@ function renderDuelScreen(renderOpts = {}) {
   setTextIfChanged('opp-banished-count', opp.banished.length);
   setTextIfChanged('opp-gy-mat-count', opp.gy.length);
   setTextIfChanged('opp-banished-mat-count', opp.banished.length);
+
+  // Sync pre-attack & opponent-turn Lethal Warning HUD indicators
+  const isMyBattleThreat = state.winner === null && state.phase === PHASES.BP && state.turnPlayer === myIdx && lethalAnalysis.hasAnySingleHitLethal;
+  const isSelfDangerThreat = state.winner === null && state.phase === PHASES.BP && state.turnPlayer === oppIdx && lethalAnalysis.selfLethalDanger;
+  const oppLethalBadge = document.getElementById('opp-lethal-indicator');
+  const oppLpWrap = document.getElementById('opp-lp-wrapper');
+  const oppHudEl = document.querySelector('.opponent-hud');
+  if (oppLethalBadge) {
+    oppLethalBadge.textContent = isMyBattleThreat ? `⚠ ${t(lang, 'lethalBadge')}` : '';
+    oppLethalBadge.title = isMyBattleThreat ? t(lang, 'lethalWarningTitle') : '';
+    oppLethalBadge.classList.toggle('hidden', !isMyBattleThreat);
+  }
+  oppLpWrap?.classList.toggle('is-lethal-threat', isMyBattleThreat);
+  oppHudEl?.classList.toggle('is-lethal-threat', isMyBattleThreat);
+
+  const selfLethalBadge = document.getElementById('self-lethal-indicator');
+  const selfLpWrap = document.getElementById('self-lp-wrapper');
+  if (selfLethalBadge) {
+    selfLethalBadge.textContent = isSelfDangerThreat ? `⚠ ${t(lang, 'lethalDangerBadge')}` : '';
+    selfLethalBadge.title = isSelfDangerThreat ? t(lang, 'lethalDangerTitle') : '';
+    selfLethalBadge.classList.toggle('hidden', !isSelfDangerThreat);
+  }
+  selfLpWrap?.classList.toggle('is-lethal-threat', isSelfDangerThreat);
 
   // Sync 3D stack depth & empty state for Main Deck, Extra Deck, GY, and Banished piles
   const syncPileDepth3D = (selectorOrEl, count, baseZ, maxZ, step, emptyZ = 2) => {
@@ -2999,13 +3041,36 @@ function renderDuelScreen(renderOpts = {}) {
       ? t(lang, isWin ? 'surrenderOppReason' : 'surrenderSelfReason')
       : (state.winReasonTh || state.winReason || '');
     document.getElementById('duel-result-reason').textContent = reasonText;
-    if (!resDlg.open) {
+
+    const lethalBattleFinish = prevSnapshot && isBattleEventLethal(state.lastBattleEvent, prevSnapshot, state, myIdx);
+    const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    const shouldDelayForLethal = Boolean(lethalBattleFinish?.isLethal && !reducedMotion && !resDlg.open);
+
+    if (shouldDelayForLethal) {
+      if (appState.pendingResultDuelId !== state.duelId || !appState.pendingResultDialogTimer) {
+        cancelPendingResultDialog();
+        const targetDuelId = state.duelId;
+        appState.pendingResultDuelId = targetDuelId;
+        appState.pendingResultDialogTimer = setTimeout(() => {
+          appState.pendingResultDialogTimer = null;
+          appState.pendingResultDuelId = null;
+          if (appState.currentState?.duelId === targetDuelId && appState.currentState?.winner !== null && !resDlg.open) {
+            resDlg.showModal();
+            if (appState.currentState.winner === myIdx) sfx.playVictory();
+            else sfx.playDefeat();
+          }
+        }, 1450);
+      }
+    } else if (!resDlg.open && !appState.pendingResultDialogTimer) {
       resDlg.showModal();
       if (isWin) sfx.playVictory();
       else sfx.playDefeat();
     }
-  } else if (resDlg?.open) {
-    resDlg.close();
+  } else {
+    cancelPendingResultDialog();
+    if (resDlg?.open) {
+      resDlg.close();
+    }
   }
 
   // 8. Auto-focus Card Inspector on latest activated or played card (without overriding manual clicks on re-render)
@@ -3143,7 +3208,7 @@ function renderFiveZonesGrid(gridId, slotsArray, isSelf, legal, zoneType, render
   const grid = document.getElementById(gridId);
   if (!grid) return false;
 
-  const { chainLinkMap = new Map(), oppAttackTargetsSig = '', isZonePickingActive = 0 } = renderCtx || {};
+  const { chainLinkMap = new Map(), oppAttackTargetsSig = '', isZonePickingActive = 0, lethalAnalysis = null } = renderCtx || {};
   const slotSigs = new Array(5);
   for (let i = 0; i < 5; i++) {
     slotSigs[i] = computeCardRenderSig(slotsArray[i], isSelf, legal, chainLinkMap, oppAttackTargetsSig, false);
@@ -3171,6 +3236,15 @@ function renderFiveZonesGrid(gridId, slotsArray, isSelf, legal, zoneType, render
       const isFaceDown = !isSelf && (card.position === POSITIONS.SET || card.position === POSITIONS.SET_DEF);
       const fieldActs = isSelf ? (legal.fieldActions?.[card.instanceId] || []) : [];
       const atkInfo = isSelf ? legal.attackTargets?.[card.instanceId] : null;
+      const lethalInfo = isSelf ? (lethalAnalysis?.lethalTargetsByAttacker?.get(card.instanceId) || null) : null;
+      const isLethalReady = Boolean(isSelf && lethalInfo?.hasAnyLethal);
+      const isLethalTarget = Boolean(
+        !isSelf &&
+        !isFaceDown &&
+        appState.currentState?.phase === PHASES.BP &&
+        appState.currentState?.turnPlayer === appState.myPlayerIndex &&
+        lethalAnalysis?.anyLethalTargetIds?.has(card.instanceId)
+      );
       const isPlayable = fieldActs.length > 0;
       const isAtkReady = Boolean(atkInfo);
 
@@ -3178,13 +3252,16 @@ function renderFiveZonesGrid(gridId, slotsArray, isSelf, legal, zoneType, render
         isFaceDown,
         isPlayable,
         isAtkReady,
+        isLethalReady,
+        isLethalTarget,
         chainLink: chainLinkMap.get(card.instanceId) || 0
       });
 
       if (isSelf) {
-        const actionItems = buildFieldCardActions(card, fieldActs, atkInfo);
+        const actionItems = buildFieldCardActions(card, fieldActs, atkInfo, lethalInfo);
         attachYgoProCardInteraction(cardEl, card, actionItems, {
           attackInfo: atkInfo,
+          lethalInfo,
           dragActions: fieldActs,
           isFaceDown: false
         });
@@ -3235,18 +3312,20 @@ function getShortYgoProCmdLabel(act, lang, allActions = []) {
 }
 
 function attachYgoProCardInteraction(el, card, actionItems = [], opts = {}) {
-  const { attackInfo = null, dragActions = actionItems, isFaceDown = false } = opts;
+  const { attackInfo = null, lethalInfo = null, dragActions = actionItems, isFaceDown = false } = opts;
   const lang = appState.lang;
 
   enableCardDragToPlay(el, {
     card,
     actions: dragActions,
     attackInfo,
+    lethalInfo,
     lang,
     onInspect: inspectCard,
     onHidePopup: hideActionPopup,
     onShowChoicePopup: showActionPopupForCard,
-    onExecuteAction: dispatchDuelAction
+    onExecuteAction: dispatchDuelAction,
+    onLethalHover: (targetEl) => sfx.playLethalWarning(targetEl?.getBoundingClientRect?.())
   });
 
   if (actionItems.length > 0) {
@@ -3255,8 +3334,9 @@ function attachYgoProCardInteraction(el, card, actionItems = [], opts = {}) {
     for (const act of actionItems) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'ygopro-cmd-btn';
-      btn.textContent = getShortYgoProCmdLabel(act, lang, actionItems);
+      btn.className = act.isLethal ? 'ygopro-cmd-btn is-lethal-cmd' : 'ygopro-cmd-btn';
+      const shortLabel = getShortYgoProCmdLabel(act, lang, actionItems);
+      btn.textContent = act.isLethal ? `⚠ ${shortLabel}` : shortLabel;
       btn.title = stripLeadingEmoji(lang === 'en' ? (act.label || act.labelTh || '') : (act.labelTh || act.label || ''));
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -3298,17 +3378,29 @@ function attachYgoProCardInteraction(el, card, actionItems = [], opts = {}) {
   });
 }
 
-function buildFieldCardActions(card, fieldActs, atkInfo) {
-  const items = [...(fieldActs || [])];
+function buildFieldCardActions(card, fieldActs, atkInfo, lethalInfo = null) {
+  const items = (fieldActs || []).map((act) => {
+    if (act.type === 'ATTACK' && lethalInfo?.hasAnyLethal) {
+      return {
+        ...act,
+        isLethal: true,
+        expectedDamage: lethalInfo.maxLethalDamage
+      };
+    }
+    return act;
+  });
   const isEn = appState.lang === 'en';
   if (atkInfo && !Array.isArray(atkInfo)) {
     if (atkInfo.canDirectAttack) {
+      const isDirectLethal = Boolean(lethalInfo?.directLethal);
       items.push({
         type: 'DECLARE_ATTACK',
         attackerInstanceId: card.instanceId,
         directAttack: true,
-        label: 'Direct Attack!',
-        labelTh: 'โจมตีผู้เล่นโดยตรง (Direct Attack)!'
+        isLethal: isDirectLethal,
+        expectedDamage: lethalInfo?.directDamage || 0,
+        label: isDirectLethal ? 'Direct Attack! (LETHAL)' : 'Direct Attack!',
+        labelTh: isDirectLethal ? 'โจมตีโดยตรง (ปิดเกม!)' : 'โจมตีผู้เล่นโดยตรง (Direct Attack)!'
       });
     }
     const oppIdx = 1 - appState.myPlayerIndex;
@@ -3316,6 +3408,8 @@ function buildFieldCardActions(card, fieldActs, atkInfo) {
       .concat(appState.currentState.players[oppIdx].emz)
       .filter(Boolean);
     for (const targetCard of oppMons) {
+      const tEval = lethalInfo?.targetMap?.get(targetCard.instanceId);
+      const isTargetLethal = Boolean(tEval?.isLethal);
       const targetTitleEn = targetCard.position === POSITIONS.SET_DEF
         ? 'Face-down Monster'
         : `${targetCard.name || targetCard.nameTh} (${targetCard.position === POSITIONS.ATK ? `${targetCard.currentAtk} ATK` : `${targetCard.currentDef} DEF`})`;
@@ -3326,8 +3420,12 @@ function buildFieldCardActions(card, fieldActs, atkInfo) {
         type: 'DECLARE_ATTACK',
         attackerInstanceId: card.instanceId,
         targetInstanceId: targetCard.instanceId,
-        label: `Attack: ${targetTitleEn}`,
-        labelTh: isEn ? `Attack: ${targetTitleEn}` : `โจมตี: ${targetTitleTh}`
+        isLethal: isTargetLethal,
+        expectedDamage: tEval?.expectedDamage || 0,
+        label: `Attack: ${targetTitleEn}${isTargetLethal ? ' [LETHAL]' : ''}`,
+        labelTh: isEn
+          ? `Attack: ${targetTitleEn}${isTargetLethal ? ' [LETHAL]' : ''}`
+          : `โจมตี: ${targetTitleTh}${isTargetLethal ? ' [ปิดเกม]' : ''}`
       });
     }
   }
@@ -3338,7 +3436,7 @@ function renderSingleSlot(slotId, card, isSelf, legal, label, renderCtx) {
   const slotEl = document.getElementById(slotId);
   if (!slotEl) return false;
 
-  const { chainLinkMap = new Map(), oppAttackTargetsSig = '', isZonePickingActive = 0 } = renderCtx || {};
+  const { chainLinkMap = new Map(), oppAttackTargetsSig = '', isZonePickingActive = 0, lethalAnalysis = null } = renderCtx || {};
   const cardSig = computeCardRenderSig(card, isSelf, legal, chainLinkMap, oppAttackTargetsSig, false);
   const hasTransientTarget = slotEl.classList.contains('zone-pick-target') || slotEl.querySelector('.zone-pick-target, .card-pick-target') ? 1 : 0;
   const slotSig = `S:${slotId}:${appState.lang}:${isSelf ? 1 : 0}:${label}:${isZonePickingActive}:${hasTransientTarget}:${cardSig}`;
@@ -3357,18 +3455,30 @@ function renderSingleSlot(slotId, card, isSelf, legal, label, renderCtx) {
   const isFaceDown = !isSelf && (card.position === POSITIONS.SET || card.position === POSITIONS.SET_DEF);
   const fieldActs = isSelf ? (legal.fieldActions?.[card.instanceId] || []) : [];
   const atkInfo = isSelf ? legal.attackTargets?.[card.instanceId] : null;
+  const lethalInfo = isSelf ? (lethalAnalysis?.lethalTargetsByAttacker?.get(card.instanceId) || null) : null;
+  const isLethalReady = Boolean(isSelf && lethalInfo?.hasAnyLethal);
+  const isLethalTarget = Boolean(
+    !isSelf &&
+    !isFaceDown &&
+    appState.currentState?.phase === PHASES.BP &&
+    appState.currentState?.turnPlayer === appState.myPlayerIndex &&
+    lethalAnalysis?.anyLethalTargetIds?.has(card.instanceId)
+  );
 
   const cardEl = createCardElement(card, {
     isFaceDown,
     isPlayable: fieldActs.length > 0,
     isAtkReady: Boolean(atkInfo),
+    isLethalReady,
+    isLethalTarget,
     chainLink: chainLinkMap.get(card.instanceId) || 0
   });
 
   if (isSelf) {
-    const actionItems = buildFieldCardActions(card, fieldActs, atkInfo);
+    const actionItems = buildFieldCardActions(card, fieldActs, atkInfo, lethalInfo);
     attachYgoProCardInteraction(cardEl, card, actionItems, {
       attackInfo: atkInfo,
+      lethalInfo,
       dragActions: fieldActs,
       isFaceDown: false
     });
@@ -3388,7 +3498,16 @@ function renderSingleSlot(slotId, card, isSelf, legal, label, renderCtx) {
 }
 
 function createCardElement(card, options = {}) {
-  const { isFaceDown = false, isPlayable = false, isActivatable = false, isAtkReady = false, extraClass = '', chainLink = null } = options;
+  const {
+    isFaceDown = false,
+    isPlayable = false,
+    isActivatable = false,
+    isAtkReady = false,
+    isLethalReady = false,
+    isLethalTarget = false,
+    extraClass = '',
+    chainLink = null
+  } = options;
   const el = document.createElement('div');
   const frameClass = getCardFrameClass(card);
   const isDef = card.zone === 'MMZ' && (card.position === POSITIONS.DEF || card.position === POSITIONS.SET_DEF);
@@ -3425,7 +3544,9 @@ function createCardElement(card, options = {}) {
     resolvedChainLink ? 'in-chain' : '',
     isPlayable ? 'playable-glow' : '',
     isActivatable ? 'activatable-aura' : '',
-    isAtkReady ? 'attack-ready-glow' : ''
+    isAtkReady ? 'attack-ready-glow' : '',
+    isLethalReady ? 'lethal-attack-ready' : '',
+    isLethalTarget ? 'lethal-target-warn' : ''
   ].filter(Boolean).join(' ');
 
   if (isFaceDown) {
@@ -3499,6 +3620,7 @@ function createCardElement(card, options = {}) {
       <span class="card-stats-pair">${statsHtml}</span>
     </div>
     ${card.effectsNegated ? `<div class="negated-badge">${iconSvg('negate')}<span>${appState.lang === 'en' ? 'Negated' : 'ใบ้เอฟเฟค'}</span></div>` : ''}
+    ${isLethalReady && !isFaceDown ? `<span class="lethal-warn-badge" title="${escapeHtml(t(appState.lang, 'lethalWarningTitle'))}">⚠ ${escapeHtml(t(appState.lang, 'lethalBadge'))}</span>` : ''}
     ${Array.isArray(card.overlayUnits) && card.overlayUnits.length > 0 ? `<div class="xyz-overlay-badge">OVL ${card.overlayUnits.length}</div>` : ''}
     ${chainBadgeHtml}
     ${standupPanelHtml}
@@ -5755,10 +5877,38 @@ function enterOcgCardPickMode(prompt) {
     lockedEls.push(m.el);
   }
 
+  const activeBattleAttacker = (
+    prompt.promptType === 'SELECT_CARD' &&
+    appState.currentState?.phase === PHASES.BP &&
+    appState.pendingAttackAttackerId
+  )
+    ? [
+        ...(appState.currentState.players?.[appState.myPlayerIndex]?.mmz || []),
+        ...(appState.currentState.players?.[appState.myPlayerIndex]?.emzSlots || []),
+        appState.currentState.players?.[appState.myPlayerIndex]?.emz
+      ].find((m) => m && m.instanceId === appState.pendingAttackAttackerId)
+    : null;
+  const oppLpForPick = Number(appState.currentState?.players?.[1 - appState.myPlayerIndex]?.lp ?? 0);
+
   const listeners = [];
   for (const entry of candidateEntries) {
+    let pickBadge = '👆';
+    let isPickLethal = false;
+    if (activeBattleAttacker && entry.card && entry.card.controller !== appState.myPlayerIndex) {
+      const oppPool = [
+        ...(appState.currentState?.players?.[1 - appState.myPlayerIndex]?.mmz || []),
+        ...(appState.currentState?.players?.[1 - appState.myPlayerIndex]?.emzSlots || []),
+        appState.currentState?.players?.[1 - appState.myPlayerIndex]?.emz
+      ].filter(Boolean);
+      const liveTarget = oppPool.find((m) => m.zone === entry.card.zone && (m.zoneIndex ?? m.index) === entry.card.index);
+      if (liveTarget && evaluateAttackLethality(activeBattleAttacker, liveTarget, oppLpForPick).isLethal) {
+        isPickLethal = true;
+        pickBadge = `⚠ ${t(lang, 'lethalBadge')}`;
+      }
+    }
     entry.el.classList.add('card-pick-target');
-    entry.el.setAttribute('data-pick-badge', '👆');
+    if (isPickLethal) entry.el.classList.add('card-pick-lethal');
+    entry.el.setAttribute('data-pick-badge', pickBadge);
     const onPick = (ev) => {
       ev.stopPropagation();
       ev.preventDefault();
@@ -5791,7 +5941,7 @@ function enterOcgCardPickMode(prompt) {
       el.removeAttribute('data-pick-badge');
     }
     for (const { el, onPick } of listeners) {
-      el.classList.remove('card-pick-target', 'card-pick-selected');
+      el.classList.remove('card-pick-target', 'card-pick-selected', 'card-pick-lethal');
       el.removeAttribute('data-pick-badge');
       el.removeEventListener('click', onPick, true);
     }
@@ -6098,6 +6248,11 @@ function enterZonePickMode(card, actionPayload) {
 function executeCardAction(card, act) {
   if (!act) return;
   clearSelectedHandCard();
+  if (act.type === 'ATTACK') {
+    appState.pendingAttackAttackerId = card?.instanceId || null;
+  } else if (act.type !== 'DECLARE_ATTACK') {
+    appState.pendingAttackAttackerId = null;
+  }
   if (act.type === 'DECLARE_ATTACK') {
     clearZonePickMode(true);
     dispatchDuelAction({
@@ -6187,11 +6342,14 @@ function showActionPopupForCard(card, actionItems, anchorEl, opts = {}) {
     const btn = document.createElement('button');
     const { kind, icon } = getActionVisualMeta(act);
     btn.type = 'button';
-    btn.className = `inline-prompt-btn action-${kind}`;
+    btn.className = `inline-prompt-btn action-${kind}${act.isLethal ? ' is-lethal-action' : ''}`;
     btn.setAttribute('data-action-kind', kind);
     const rawLabel = (lang === 'en' ? (act.label || act.labelTh) : (act.labelTh || act.label)) || '';
     const cleanLabel = stripLeadingEmoji(rawLabel) || getShortYgoProCmdLabel(act, lang, actionItems);
-    btn.innerHTML = `${iconSvg(icon)}<span>${escapeHtml(cleanLabel)}</span>`;
+    const lethalPill = act.isLethal
+      ? `<span class="lethal-action-pill">⚠ ${escapeHtml(t(lang, 'lethalBadge'))}</span>`
+      : '';
+    btn.innerHTML = `${iconSvg(icon)}<span>${escapeHtml(cleanLabel)}</span>${lethalPill}`;
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       document.querySelector('.player-bottom-dock')?.classList.remove('hand-expanded');
@@ -7350,6 +7508,8 @@ function setupSurrenderControls() {
 }
 
 function leaveCurrentDuel() {
+  cancelPendingResultDialog();
+  appState.pendingAttackAttackerId = null;
   clearTimeout(appState.aiTimer);
   closeEffectChoiceModal();
   appState.lingeringHud?.hide?.();

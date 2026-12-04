@@ -11,6 +11,8 @@ import { getCardArtUrl, getCardFrameClass } from '/js/cardArt.js';
 import { vfx3d } from '/js/vfx3dCanvas.js';
 import { sfx } from '/js/audioEngine.js';
 import { SUMMON_CINEMATIC_SPECS, playSummonCinematic } from './summonCinematics.js';
+import { isBattleEventLethal } from './lethalAttack.js';
+import { t } from './i18n.js';
 
 export { isBossMonster, resolveCardAnimationProfile };
 
@@ -246,6 +248,8 @@ export function captureBoardSnapshot(state, myIdx) {
     duelId: state.duelId,
     turnCount: state.turnCount,
     lastBattleSeq: state.battleSeq || 0,
+    lastBattleDamage: Number(state.lastBattleEvent?.damage || 0),
+    winner: state.winner ?? null,
     lastEventSeq: state.eventSeq || 0,
     selfLp: me.lp,
     oppLp: opp.lp,
@@ -926,6 +930,152 @@ function spawnBattleSlashVfx(targetRect, isDirect = false, damageAmount = 0) {
   } else if (dmg > 0) {
     triggerPlaymatMicroShake(false);
   }
+}
+
+function findCardMetaInStateOrPrev(instanceId, controller, zone, index, newState, prev) {
+  if (newState?.players) {
+    const pList = typeof controller === 'number' && newState.players[controller]
+      ? [newState.players[controller]]
+      : newState.players;
+    for (const p of pList) {
+      const pool = [...(p?.mmz || []), ...(p?.emzSlots || []), p?.emz, ...(p?.gy || []), ...(p?.banished || [])].filter(Boolean);
+      const match = instanceId
+        ? pool.find((c) => c.instanceId === instanceId)
+        : pool.find((c) => c.zone === zone && (c.zoneIndex ?? c.index) === index);
+      if (match) return match;
+    }
+  }
+  const prevEntry = instanceId ? prev?.cards?.get(instanceId) : null;
+  if (prevEntry) {
+    return {
+      instanceId,
+      passcode: prevEntry.passcode,
+      name: 'Monster'
+    };
+  }
+  return null;
+}
+
+function spawnLethalCutInBanner(attackerMeta, lethalMeta) {
+  if (prefersReducedMotion() || typeof document === 'undefined') return;
+  const uiLang = document.documentElement?.lang === 'th' ? 'th' : 'en';
+  const bannerTag = lethalMeta.isVictoryForMe
+    ? t(uiLang, 'lethalFinisherBanner')
+    : t(uiLang, 'lethalStrikeBanner');
+  const monsterName = attackerMeta?.name || attackerMeta?.nameTh || (uiLang === 'th' ? 'การโจมตีปิดเกม' : 'Finisher');
+  const artUrl = attackerMeta ? getCardArtUrl(attackerMeta) : '';
+  const dmgLabel = lethalMeta.damage > 0 ? `-${lethalMeta.damage} LP` : '0 LP';
+
+  const el = document.createElement('div');
+  el.className = `vfx-lethal-cutin ${lethalMeta.isVictoryForMe ? 'is-victory' : 'is-defeat'}`;
+  el.innerHTML = `
+    <div class="vfx-lethal-cutin-band">
+      <div class="vfx-lethal-cutin-sheen" aria-hidden="true"></div>
+      ${artUrl ? `<div class="vfx-lethal-cutin-art" style="background-image:url('${artUrl}')"></div>` : ''}
+      <div class="vfx-lethal-cutin-meta">
+        <span class="vfx-lethal-cutin-tag">⚠ ${bannerTag}</span>
+        <strong class="vfx-lethal-cutin-name"></strong>
+        <span class="vfx-lethal-cutin-dmg">${dmgLabel}</span>
+      </div>
+    </div>
+  `;
+  const nameEl = el.querySelector('.vfx-lethal-cutin-name');
+  if (nameEl) nameEl.textContent = monsterName;
+  getVfxLayer().appendChild(el);
+
+  const anim = el.animate(
+    [
+      { transform: 'translate3d(-18%, -50%, 0) skewX(-10deg) scale(0.92)', opacity: 0 },
+      { transform: 'translate3d(0%, -50%, 0) skewX(-10deg) scale(1.03)', opacity: 1, offset: 0.16 },
+      { transform: 'translate3d(0%, -50%, 0) skewX(-10deg) scale(1)', opacity: 1, offset: 0.8 },
+      { transform: 'translate3d(14%, -50%, 0) skewX(-10deg) scale(1.04)', opacity: 0 }
+    ],
+    { duration: 1280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+  );
+  attachVfxElement(el, anim, 1320);
+}
+
+function spawnLethalAttackVfx(attackerRect, targetRect, attackerEl, battle, lethalMeta, prev, newState, myIdx) {
+  const attackerMeta = findCardMetaInStateOrPrev(
+    battle?.attackerInstanceId,
+    battle?.attackerPlayerIndex,
+    battle?.attackerZone,
+    battle?.attackerIndex,
+    newState,
+    prev
+  );
+
+  sfx.playLethalFinisher(targetRect || attackerRect, lethalMeta.isVictoryForMe);
+
+  const victimWrapperId = lethalMeta.victimPlayerIndex === myIdx ? 'self-lp-wrapper' : 'opp-lp-wrapper';
+  const victimWrapper = typeof document !== 'undefined' ? document.getElementById(victimWrapperId) : null;
+  if (victimWrapper) {
+    victimWrapper.classList.add('is-lp-shattered');
+    scheduleVfxTimer(() => {
+      victimWrapper.classList.remove('is-lp-shattered');
+    }, 1350);
+  }
+
+  if (prefersReducedMotion()) return;
+
+  const ac = rectCenter(attackerRect);
+  const tc = rectCenter(targetRect);
+  if (ac && tc) {
+    vfx3d.playLethalAttack3d(ac.x, ac.y, tc.x, tc.y, {
+      isDirect: lethalMeta.isDirect,
+      isVictory: lethalMeta.isVictoryForMe
+    });
+  } else if (tc) {
+    vfx3d.playLethalAttack3d(tc.x, tc.y + 120, tc.x, tc.y, {
+      isDirect: lethalMeta.isDirect,
+      isVictory: lethalMeta.isVictoryForMe
+    });
+  }
+
+  if (isValidRect(attackerRect) && isValidRect(targetRect)) {
+    const dx = ((targetRect.left + targetRect.width / 2) - (attackerRect.left + attackerRect.width / 2)) * 0.78;
+    const dy = ((targetRect.top + targetRect.height / 2) - (attackerRect.top + attackerRect.height / 2)) * 0.78;
+    if (attackerEl) {
+      attackerEl.animate(
+        [
+          { translate: '0px 0px', scale: '1', zIndex: 35 },
+          { translate: `${(-dx * 0.14).toFixed(1)}px ${(-dy * 0.14).toFixed(1)}px`, scale: '1.12', zIndex: 35, offset: 0.18 },
+          { translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale: '1.24', zIndex: 35, offset: 0.52 },
+          { translate: '0px 0px', scale: '1', zIndex: 35 }
+        ],
+        { duration: 460, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+      );
+    } else {
+      const prevAttacker = battle?.attackerInstanceId ? prev?.cards?.get(battle.attackerInstanceId) : null;
+      if (prevAttacker?.artSrc) {
+        const ghost = document.createElement('div');
+        ghost.className = 'vfx-card-ghost';
+        ghost.style.left = `${attackerRect.left}px`;
+        ghost.style.top = `${attackerRect.top}px`;
+        ghost.style.width = `${attackerRect.width}px`;
+        ghost.style.height = `${attackerRect.height}px`;
+        const img = document.createElement('img');
+        img.src = prevAttacker.artSrc;
+        img.alt = '';
+        img.className = 'vfx-ghost-img';
+        ghost.appendChild(img);
+        getVfxLayer().appendChild(ghost);
+        const gAnim = ghost.animate(
+          [
+            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 0.95 },
+            { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1.22)`, opacity: 0.98, offset: 0.52 },
+            { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.75)`, opacity: 0 }
+          ],
+          { duration: 460, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+        );
+        attachVfxElement(ghost, gAnim, 460);
+      }
+    }
+  }
+
+  scheduleVfxTimer(() => triggerPlaymatMicroShake(true), 160);
+  scheduleVfxTimer(() => triggerPlaymatMicroShake(true), 340);
+  scheduleVfxTimer(() => spawnLethalCutInBanner(attackerMeta, lethalMeta), 90);
 }
 
 function spawnLpDeltaPopup(lpValueEl, delta) {
@@ -1885,9 +2035,12 @@ export function playBoardDiffAnimations(prev, newState, myIdx) {
     }
   }
 
-  // 3. Battle Attack Lunge & Slash VFX
+  // 3. Battle Attack Lunge & Slash VFX (with Lethal Finisher escalation)
   const battle = newState.lastBattleEvent;
-  if (battle && Number(battle.seq || 0) > Number(prev.lastBattleSeq || 0)) {
+  const lethalMeta = isBattleEventLethal(battle, prev, newState, myIdx);
+  const isFreshBattle = Boolean(battle && Number(battle.seq || 0) > Number(prev.lastBattleSeq || 0));
+
+  if (lethalMeta.isLethal || isFreshBattle) {
     const attackerEl = (battle.attackerInstanceId && document.querySelector(`.duel-card[data-instance-id="${battle.attackerInstanceId}"]`))
       || resolveLiveCardEl(battle.attackerPlayerIndex, battle.attackerZone || 'MMZ', battle.attackerIndex ?? 0, myIdx);
     const attackerRect = getRectIfVisible(attackerEl)
@@ -1907,61 +2060,71 @@ export function playBoardDiffAnimations(prev, newState, myIdx) {
         || (battle.targetInstanceId && isValidRect(prev.cards.get(battle.targetInstanceId)?.rect) ? prev.cards.get(battle.targetInstanceId).rect : null)
         || resolvePrevRect({ controller: battle.targetPlayerIndex, zone: battle.targetZone || 'MMZ', index: battle.targetIndex ?? 0 }, prev, myIdx);
     }
-
-    if (isValidRect(attackerRect) && isValidRect(targetRect)) {
-      sfx.playBattleDeclare(attackerRect);
+    if (!isValidRect(targetRect) && lethalMeta.isLethal) {
+      const victimIsMe = lethalMeta.victimPlayerIndex === myIdx;
+      targetRect = victimIsMe
+        ? getRectIfVisible('#self-lp-value') || prev.piles.selfLp
+        : getRectIfVisible('#opp-lp-value') || prev.piles.oppHud;
     }
 
-    if (isValidRect(attackerRect) && isValidRect(targetRect) && !prefersReducedMotion()) {
-      const ac = rectCenter(attackerRect);
-      const tc = rectCenter(targetRect);
-      if (ac && tc) {
-        vfx3d.playAttackBeam3d(ac.x, ac.y, tc.x, tc.y, Boolean(battle.directAttack));
+    if (lethalMeta.isLethal) {
+      spawnLethalAttackVfx(attackerRect, targetRect, attackerEl, battle, lethalMeta, prev, newState, myIdx);
+    } else {
+      if (isValidRect(attackerRect) && isValidRect(targetRect)) {
+        sfx.playBattleDeclare(attackerRect);
       }
-      const dx = ((targetRect.left + targetRect.width / 2) - (attackerRect.left + attackerRect.width / 2)) * 0.72;
-      const dy = ((targetRect.top + targetRect.height / 2) - (attackerRect.top + attackerRect.height / 2)) * 0.72;
-      if (attackerEl) {
-        attackerEl.animate(
-          [
-            { translate: '0px 0px', scale: '1', zIndex: 30 },
-            { translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale: '1.16', zIndex: 30, offset: 0.42 },
-            { translate: '0px 0px', scale: '1', zIndex: 30 }
-          ],
-          { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-        );
-      } else {
-        // Attacker was destroyed during battle (mutual crash / stronger DEF): play a crisp ghost lunge
-        const prevAttacker = battle.attackerInstanceId ? prev.cards.get(battle.attackerInstanceId) : null;
-        if (prevAttacker?.artSrc) {
-          const ghost = document.createElement('div');
-          ghost.className = 'vfx-card-ghost';
-          ghost.style.left = `${attackerRect.left}px`;
-          ghost.style.top = `${attackerRect.top}px`;
-          ghost.style.width = `${attackerRect.width}px`;
-          ghost.style.height = `${attackerRect.height}px`;
-          const img = document.createElement('img');
-          img.src = prevAttacker.artSrc;
-          img.alt = '';
-          img.className = 'vfx-ghost-img';
-          ghost.appendChild(img);
-          getVfxLayer().appendChild(ghost);
-          const gAnim = ghost.animate(
+
+      if (isValidRect(attackerRect) && isValidRect(targetRect) && !prefersReducedMotion()) {
+        const ac = rectCenter(attackerRect);
+        const tc = rectCenter(targetRect);
+        if (ac && tc) {
+          vfx3d.playAttackBeam3d(ac.x, ac.y, tc.x, tc.y, Boolean(battle.directAttack));
+        }
+        const dx = ((targetRect.left + targetRect.width / 2) - (attackerRect.left + attackerRect.width / 2)) * 0.72;
+        const dy = ((targetRect.top + targetRect.height / 2) - (attackerRect.top + attackerRect.height / 2)) * 0.72;
+        if (attackerEl) {
+          attackerEl.animate(
             [
-              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 0.92 },
-              { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1.14)`, opacity: 0.96, offset: 0.48 },
-              { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.7)`, opacity: 0 }
+              { translate: '0px 0px', scale: '1', zIndex: 30 },
+              { translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale: '1.16', zIndex: 30, offset: 0.42 },
+              { translate: '0px 0px', scale: '1', zIndex: 30 }
             ],
-            { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+            { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
           );
-          attachVfxElement(ghost, gAnim, 340);
+        } else {
+          // Attacker was destroyed during battle (mutual crash / stronger DEF): play a crisp ghost lunge
+          const prevAttacker = battle.attackerInstanceId ? prev.cards.get(battle.attackerInstanceId) : null;
+          if (prevAttacker?.artSrc) {
+            const ghost = document.createElement('div');
+            ghost.className = 'vfx-card-ghost';
+            ghost.style.left = `${attackerRect.left}px`;
+            ghost.style.top = `${attackerRect.top}px`;
+            ghost.style.width = `${attackerRect.width}px`;
+            ghost.style.height = `${attackerRect.height}px`;
+            const img = document.createElement('img');
+            img.src = prevAttacker.artSrc;
+            img.alt = '';
+            img.className = 'vfx-ghost-img';
+            ghost.appendChild(img);
+            getVfxLayer().appendChild(ghost);
+            const gAnim = ghost.animate(
+              [
+                { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 0.92 },
+                { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1.14)`, opacity: 0.96, offset: 0.48 },
+                { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.7)`, opacity: 0 }
+              ],
+              { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+            );
+            attachVfxElement(ghost, gAnim, 340);
+          }
         }
       }
-    }
 
-    if (isValidRect(targetRect)) {
-      scheduleVfxTimer(() => {
-        spawnBattleSlashVfx(targetRect, battle.directAttack, battle.damage);
-      }, prefersReducedMotion() ? 0 : 110);
+      if (isValidRect(targetRect)) {
+        scheduleVfxTimer(() => {
+          spawnBattleSlashVfx(targetRect, battle.directAttack, battle.damage);
+        }, prefersReducedMotion() ? 0 : 110);
+      }
     }
   }
 }
