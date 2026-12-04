@@ -1428,9 +1428,9 @@ textarea:focus {
 
 .duel-layout {
   display: grid;
-  grid-template-columns: clamp(260px, 21vw, 320px) minmax(0, 1fr);
-  gap: 10px;
-  padding: 10px 12px 12px;
+  grid-template-columns: clamp(236px, 18.5vw, 290px) minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 10px 10px;
   height: calc(100dvh - 60px);
   min-height: 540px;
   overflow-x: clip;
@@ -1844,10 +1844,11 @@ textarea:focus {
 /* Define --slot-h / --slot-w on .battlefield-area (ancestor of BOTH playmat & hand dock -> ZERO IACVT bugs!) */
 .battlefield-area {
   --field-scale: 1;
-  --slot-h: calc(clamp(54px, calc((100dvh - 300px) / 5.25), 88px) * var(--field-scale));
+  --slot-h: calc(clamp(62px, calc((100dvh - 268px) / 5.45), 108px) * var(--field-scale));
   --slot-w: calc(var(--slot-h) * 59 / 86);
-  --side-w: 112px;
-  --field-gap: 6px;
+  --side-w: clamp(104px, 8.5vw, 130px);
+  --field-gap: clamp(10px, 1.2dvh, 16px);
+  --zone-col-gap: clamp(22px, 3vw, 50px);
   --mobile-dock-h: 108px;
   position: relative;
   display: flex;
@@ -2111,7 +2112,7 @@ textarea:focus {
   background-position: center;
   border: 1.5px solid var(--border-gold);
   border-radius: var(--radius-lg);
-  padding: 8px 12px;
+  padding: 12px 16px;
   overflow: visible;
 }
 
@@ -2181,6 +2182,7 @@ textarea:focus {
   grid-template-columns: repeat(5, var(--slot-w));
   justify-content: center;
   gap: var(--field-gap);
+  column-gap: var(--zone-col-gap, var(--field-gap));
   margin: 0 auto;
   min-width: 0;
 }
@@ -2456,8 +2458,8 @@ textarea:focus {
 .emz-connector-bar::before {
   content: '';
   position: absolute;
-  left: -6px;
-  right: -6px;
+  left: calc(var(--zone-col-gap, var(--field-gap)) * -1);
+  right: calc(var(--zone-col-gap, var(--field-gap)) * -1);
   top: 50%;
   height: 2px;
   transform: translateY(-50%);
@@ -2522,7 +2524,7 @@ textarea:focus {
   justify-content: center;
   align-items: center;
   width: 100%;
-  padding: 2px 0;
+  padding: 4px 0;
   flex-shrink: 0;
 }
 
@@ -3705,8 +3707,10 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   }
 
   .battlefield-area {
-    --slot-h: clamp(46px, min(calc((100dvh - 334px) / 5.3), calc((100vw - 580px) / 5 * 1.4583)), 88px);
+    --slot-h: clamp(54px, min(calc((100dvh - 304px) / 5.55), calc((100vw - 560px) / 5 * 1.35)), 104px);
     --slot-w: calc(var(--slot-h) * 59 / 86);
+    --field-gap: clamp(10px, 1.25dvh, 16px);
+    --zone-col-gap: clamp(24px, 3vw, 50px);
   }
 
   .duel-command-rail {
@@ -3804,8 +3808,10 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   }
 
   .battlefield-area {
-    --slot-h: clamp(44px, min(calc((100dvh - 306px) / 5.35), calc((100vw - 580px) / 5 * 1.4583)), 78px);
+    --slot-h: clamp(50px, min(calc((100dvh - 284px) / 5.55), calc((100vw - 540px) / 5 * 1.35)), 94px);
     --slot-w: calc(var(--slot-h) * 59 / 86);
+    --field-gap: clamp(8px, 1.15dvh, 14px);
+    --zone-col-gap: clamp(20px, 2.8vw, 44px);
     gap: 5px;
   }
 
@@ -3834,8 +3840,10 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
 
 @media (min-width: 1024px) and (min-height: 541px) and (max-height: 775px) {
   .battlefield-area {
-    --slot-h: clamp(40px, min(calc((100dvh - 274px) / 5.35), calc((100vw - 580px) / 5 * 1.4583)), 64px);
+    --slot-h: clamp(46px, min(calc((100dvh - 256px) / 5.65), calc((100vw - 520px) / 5 * 1.35)), 76px);
     --slot-w: calc(var(--slot-h) * 59 / 86);
+    --field-gap: clamp(6px, 1dvh, 10px);
+    --zone-col-gap: clamp(16px, 2.4vw, 32px);
     gap: 4px;
   }
 
@@ -5693,9 +5701,10 @@ dialog.rps-dialog::backdrop {
   }
 
   .battlefield-area {
-    --side-w: calc(clamp(50px, 14.4vw, 72px) * var(--field-scale));
-    --field-gap: clamp(2px, 0.7vw, 4px);
-    --slot-w: calc(clamp(38px, min(calc((100vw - 24px - (var(--side-w) * 2) - (var(--field-gap) * 6)) / 5), calc((100dvh - 285px) / 5.55 * 59 / 86)), 64px) * var(--field-scale));
+    --side-w: calc(clamp(44px, 12.6vw, 64px) * var(--field-scale));
+    --field-gap: clamp(4px, 0.85dvh, 8px);
+    --zone-col-gap: clamp(5px, 1.5vw, 10px);
+    --slot-w: calc(clamp(40px, min(calc((100vw - 20px - (var(--side-w) * 2) - (var(--zone-col-gap) * 4) - (var(--field-gap) * 2)) / 5), calc((100dvh - 270px) / 5.6 * 59 / 86)), 68px) * var(--field-scale));
     --slot-h: calc(var(--slot-w) * 86 / 59);
     --mobile-dock-h: 120px;
     width: 100%;
@@ -7900,7 +7909,7 @@ dialog.rps-dialog::backdrop {
     position: absolute;
     left: 50%;
     bottom: 14%;
-    width: 158%;
+    width: 146%;
     transform: translateX(-50%) translateY(-10%) translateZ(28px) rotateX(calc(var(--board-rx, 22deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.55));
     transform-origin: center bottom;
     transform-style: preserve-3d;
@@ -7910,7 +7919,7 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.is-boss-card:not(.face-down):not(.set-own) .card-3d-standup-panel {
-    width: 176%;
+    width: 162%;
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.def-position:not(.face-down):not(.set-own) .card-3d-standup-panel {
@@ -8034,7 +8043,7 @@ dialog.rps-dialog::backdrop {
   .card-3d-standup-art {
     position: relative;
     width: 100%;
-    max-height: 162px;
+    max-height: 158px;
     aspect-ratio: 1 / 1;
     object-fit: contain;
     display: block;
@@ -8055,7 +8064,7 @@ dialog.rps-dialog::backdrop {
   }
 
   .duel-card.is-boss-card .card-3d-standup-art {
-    max-height: 184px;
+    max-height: 178px;
     filter:
       drop-shadow(0 0 12px var(--standup-accent, #f5c542))
       drop-shadow(0 0 5px rgba(255, 255, 255, 0.82))
@@ -8338,6 +8347,11 @@ dialog.rps-dialog::backdrop {
 
 /* Tablet / Half-Screen Window (768px-1023px): balanced 3D angle */
 @media (min-width: 768px) and (max-width: 1023px) and (min-height: 541px) {
+  .battlefield-area {
+    --field-gap: clamp(8px, 1.05dvh, 13px);
+    --zone-col-gap: clamp(14px, 2.2vw, 28px);
+  }
+
   body.duel-3d-enabled .battlefield-area {
     perspective: 1040px;
     perspective-origin: 50% 38%;
@@ -8410,13 +8424,13 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container .duel-card:not(.face-down):not(.set-own) .card-3d-standup-panel {
-    width: 128%;
+    width: 116%;
     bottom: 12%;
     transform: translateX(-50%) translateY(-8%) translateZ(18px) rotateX(calc(var(--board-rx, 10deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.45)) scale(1.02);
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.is-boss-card:not(.face-down):not(.set-own) .card-3d-standup-panel {
-    width: 140%;
+    width: 126%;
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.def-position:not(.face-down):not(.set-own) .card-3d-standup-panel {
@@ -8432,11 +8446,11 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container .card-3d-standup-art {
-    max-height: 92px;
+    max-height: 86px;
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.is-boss-card .card-3d-standup-art {
-    max-height: 106px;
+    max-height: 98px;
   }
 
   body.duel-3d-enabled .playmat-container .card-3d-standup-badge-row {

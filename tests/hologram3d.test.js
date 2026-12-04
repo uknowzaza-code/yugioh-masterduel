@@ -130,4 +130,6 @@ test('index.html, styles.css, and app.js satisfy 3D extruded cuboid piles, orb p
   assert.ok(css.includes('.card-3d-standup-depth-back'), 'styles.css must style .card-3d-standup-depth-back');
   assert.ok(css.includes('.card-3d-standup-depth-mid'), 'styles.css must style .card-3d-standup-depth-mid');
   assert.match(css, /\.card-3d-standup-badge-row\s*\{[\s\S]*?translateZ\(/, '.card-3d-standup-badge-row must float in 3D Z-space');
+  assert.ok(css.includes('--zone-col-gap'), 'styles.css must define --zone-col-gap for non-overlapping 3D standup cards');
+  assert.match(css, /\.five-zones-grid\s*\{[\s\S]*?column-gap:\s*var\(--zone-col-gap/, '.five-zones-grid must apply column-gap: var(--zone-col-gap)');
 });
