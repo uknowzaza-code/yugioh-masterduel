@@ -1873,6 +1873,8 @@ textarea:focus {
 
 /* Opponent Top HUD */
 .player-hud {
+  position: relative;
+  z-index: calc(var(--z-hand-dock) + 2);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2603,6 +2605,8 @@ textarea:focus {
 
 /* ==================== 9. DEDICATED DUEL COMMAND RAIL ==================== */
 .duel-command-rail {
+  position: relative;
+  z-index: calc(var(--z-hand-dock) + 2);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2613,6 +2617,13 @@ textarea:focus {
   border-radius: var(--radius-md);
   flex: 0 0 auto;
   min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.duel-command-rail::-webkit-scrollbar {
+  display: none;
 }
 
 .command-rail-group {
@@ -2620,6 +2631,7 @@ textarea:focus {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .btn-chain-toggle,
@@ -7434,6 +7446,37 @@ dialog.rps-dialog::backdrop {
   color: var(--gold-bright);
 }
 
+.duel-command-rail .btn-board-camera-mode,
+.duel-command-rail .btn-board-camera-reset {
+  display: none;
+}
+
+.btn-board-camera-mode .icon-cam-pan {
+  display: none;
+}
+
+.btn-board-camera-mode[data-camera-mode="pan"] .icon-cam-rotate {
+  display: none;
+}
+
+.btn-board-camera-mode[data-camera-mode="pan"] .icon-cam-pan {
+  display: inline-block;
+}
+
+.btn-board-camera-reset {
+  background-color: rgba(245, 197, 66, 0.14);
+  border-color: rgba(245, 197, 66, 0.56);
+  color: var(--gold-bright);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-board-camera-reset:hover {
+    background-color: rgba(245, 197, 66, 0.24);
+    border-color: var(--gold-bright);
+    color: #ffffff;
+  }
+}
+
 .btn-rail-toggle:focus-visible,
 .drawer-action-btn:focus-visible,
 .oct-zone-btn:focus-visible,
@@ -7450,10 +7493,41 @@ dialog.rps-dialog::backdrop {
   }
 }
 
-/* On Mobile/Tablet (< 1024px), SFX & BGM live inside #mobile-duel-menu-drawer; 3D playmat is Desktop-only */
+/* On Mobile/Tablet (< 1024px), SFX & BGM live inside #mobile-duel-menu-drawer; 3D toggle is in drawer while camera pills show when 3D is active */
 @media (max-width: 1023px) {
   .duel-command-rail .btn-rail-toggle {
     display: none;
+  }
+}
+
+/* Interactive 3D Playmat Camera Controls (active only in 3D View with min-height: 541px) */
+@media (min-height: 541px) {
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-mode {
+    display: inline-flex;
+  }
+
+  body.duel-3d-enabled.is-board-camera-modified .duel-command-rail .btn-board-camera-reset {
+    display: inline-flex;
+  }
+
+  body.duel-3d-enabled .battlefield-area,
+  body.duel-3d-enabled .playmat-container {
+    cursor: grab;
+  }
+
+  body.duel-3d-enabled .playmat-container {
+    touch-action: none;
+  }
+
+  body.duel-3d-enabled.board-camera-mode-pan .battlefield-area,
+  body.duel-3d-enabled.board-camera-mode-pan .playmat-container {
+    cursor: move;
+  }
+
+  body.duel-3d-enabled .battlefield-area .opponent-hud,
+  body.duel-3d-enabled .battlefield-area .duel-command-rail,
+  body.duel-3d-enabled .battlefield-area .player-bottom-dock {
+    cursor: default;
   }
 }
 
@@ -7471,9 +7545,15 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container {
+    --board-rx: 22deg;
+    --board-scale: 0.95;
     isolation: auto;
     transform-style: preserve-3d;
-    transform: rotateX(22deg) scale(0.95);
+    transform:
+      translate3d(var(--board-tx, 0px), var(--board-ty, 0px), 0)
+      rotateX(var(--board-rx, 22deg))
+      rotateY(var(--board-ry, 0deg))
+      scale(var(--board-scale, 0.95));
     transform-origin: 50% 58%;
     box-shadow:
       0 10px 0 #0a101e,
@@ -7485,6 +7565,10 @@ dialog.rps-dialog::backdrop {
 
   body.duel-3d-enabled .playmat-container::before {
     transform: translateZ(-2px);
+  }
+
+  body.duel-3d-enabled .playmat-container .equip-arrows-svg {
+    transform: translateZ(4px);
   }
 
   body.duel-3d-enabled .playmat-container .field-row,
@@ -7885,7 +7969,8 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container {
-    transform: rotateX(16deg) scale(0.96);
+    --board-rx: 16deg;
+    --board-scale: 0.96;
   }
 }
 
@@ -7897,7 +7982,13 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container {
-    transform: rotateX(10deg) scale(0.98);
+    --board-rx: 10deg;
+    --board-scale: 0.98;
+    transform:
+      translate3d(var(--board-tx, 0px), var(--board-ty, 0px), 0)
+      rotateX(var(--board-rx, 10deg))
+      rotateY(var(--board-ry, 0deg))
+      scale(var(--board-scale, 0.98));
     transform-origin: 50% 60%;
     box-shadow:
       0 6px 0 #0a101e,
@@ -7905,6 +7996,13 @@ dialog.rps-dialog::backdrop {
       0 18px 34px rgba(0, 0, 0, 0.78),
       inset 0 1px 0 rgba(255, 255, 255, 0.12);
     transition: transform var(--dur-slow) var(--ease-out), box-shadow var(--dur-slow) var(--ease-out);
+  }
+
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-mode,
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-reset {
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 0.78rem;
   }
 
   body.duel-3d-enabled .playmat-container .self-deck-pile,
@@ -7930,6 +8028,33 @@ dialog.rps-dialog::backdrop {
       0 2px 0 #c9a64c,
       0 4px 0 #162136,
       0 8px 12px rgba(0, 0, 0, 0.65);
+  }
+}
+
+/* Active Board Camera Dragging Overrides (must follow Desktop/Tablet/Mobile 3D rules in cascade) */
+@media (min-height: 541px) {
+  body.duel-3d-enabled.is-board-dragging,
+  body.duel-3d-enabled.is-board-dragging * {
+    cursor: grabbing !important;
+    user-select: none;
+  }
+
+  body.duel-3d-enabled.is-board-dragging .playmat-container {
+    transition: none;
+  }
+
+  body.duel-3d-enabled.is-board-dragging .playmat-container .duel-card,
+  body.duel-3d-enabled.is-board-dragging .playmat-container .deck-pile-slot,
+  body.duel-3d-enabled.is-board-dragging .playmat-container .oct-zone-btn,
+  body.duel-3d-enabled.is-board-dragging .playmat-container .zone-slot,
+  body.duel-3d-enabled.is-board-dragging .playmat-container .emz-slot,
+  body.duel-3d-enabled.is-board-dragging .playmat-container .card-zone-box {
+    pointer-events: none;
+  }
+
+  body.duel-3d-enabled.is-board-dragging .playmat-container .duel-card::after {
+    opacity: 0 !important;
+    transition: none;
   }
 }
 
@@ -8043,6 +8168,12 @@ dialog.rps-dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   body.duel-3d-enabled .playmat-container {
     transform: none !important;
+    cursor: default;
+  }
+
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-mode,
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-reset {
+    display: none !important;
   }
 
   .vfx-boss-cutin,

@@ -134,7 +134,16 @@ export const I18N_STRINGS = {
     lingeringScopeBoth: 'ทั้งคู่',
     lingeringClose: 'ปิด',
     lingeringEmpty: 'ยังไม่มีเอฟเฟคทั้งเทิร์นหรือข้อจำกัดที่ทำงานอยู่',
-    lingeringAnnounce: 'มีเอฟเฟคทำงานใหม่: {name}'
+    lingeringAnnounce: 'มีเอฟเฟคทำงานใหม่: {name}',
+    boardCamModeRotate: 'หมุนสนาม',
+    boardCamModePan: 'เลื่อนสนาม',
+    boardCamModeTitleRotate: 'ลากสนาม: หมุน/เอียง (คลิกเพื่อสลับเป็นเลื่อน หรือกด Shift / คลิกกลางค้างเพื่อเลื่อน)',
+    boardCamModeTitlePan: 'ลากสนาม: เลื่อนตำแหน่ง (คลิกเพื่อสลับเป็นหมุน/เอียง)',
+    boardCamReset: 'รีเซ็ตมุมมอง',
+    boardCamResetTitle: 'รีเซ็ตมุมมองสนาม 3D (ดับเบิลคลิกพื้นที่ว่าง หรือกด R)',
+    boardCamAnnounceReset: 'รีเซ็ตมุมมองสนามกลับเป็นค่าเริ่มต้นแล้ว',
+    boardCamAnnounceModeRotate: 'โหมดลากสนาม: หมุนและเอียง',
+    boardCamAnnounceModePan: 'โหมดลากสนาม: เลื่อนตำแหน่ง'
   },
   en: {
     subtitle: '50 Master Duel Meta Decks • Authentic Chain System • Cross-Device Multiplayer',
@@ -267,7 +276,16 @@ export const I18N_STRINGS = {
     lingeringScopeBoth: 'Both',
     lingeringClose: 'Close',
     lingeringEmpty: 'No active lingering effects or turn restrictions.',
-    lingeringAnnounce: 'Lingering effect active: {name}'
+    lingeringAnnounce: 'Lingering effect active: {name}',
+    boardCamModeRotate: 'Rotate',
+    boardCamModePan: 'Move',
+    boardCamModeTitleRotate: 'Board Drag: Rotate/Tilt (click to switch to Move, or hold Shift / Middle-Drag to Move)',
+    boardCamModeTitlePan: 'Board Drag: Move/Pan (click to switch to Rotate/Tilt)',
+    boardCamReset: 'Reset View',
+    boardCamResetTitle: 'Reset 3D Playmat View (Double-click empty mat or press R)',
+    boardCamAnnounceReset: 'Playmat view reset to default',
+    boardCamAnnounceModeRotate: 'Board drag mode: Rotate and tilt',
+    boardCamAnnounceModePan: 'Board drag mode: Move and pan'
   }
 };
 

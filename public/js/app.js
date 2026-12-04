@@ -69,6 +69,12 @@ import {
   cancelActiveCardDrag
 } from '/js/dragPlay.js';
 import {
+  initBoardCamera,
+  resetBoardCamera,
+  shouldSuppressBoardClick,
+  syncBoardCameraLabels
+} from '/js/boardCamera.js';
+import {
   RpsSession,
   pickRandomRpsMove,
   chooseAiTurnOrder
@@ -1361,6 +1367,7 @@ function initMultiplayerManager() {
       cancelStateSyncPlayback({ clearDuelId: true });
       clearDuelVfxLayer();
       resetTurnChangeBannerQueue();
+      if (!rejoined) resetBoardCamera();
       const orderNote = rpsSummary && typeof appState.lastRpsSeat === 'number'
         ? (rpsSummary.firstSeat === appState.lastRpsSeat
             ? (appState.lang === 'en' ? ' · ⚡ Going First (Turn 1)' : ' · ⚡ ได้เริ่มก่อน (Turn 1)')
@@ -1708,6 +1715,7 @@ function launchSoloAfterRps(ctx, firstPlayer = 'human') {
   cancelStateSyncPlayback({ clearDuelId: true });
   clearDuelVfxLayer();
   resetTurnChangeBannerQueue();
+  resetBoardCamera();
 
   const dlg = document.getElementById('dialog-rps');
   if (dlg?.open) closeTopLayer(dlg);
@@ -1739,6 +1747,7 @@ function launchSandboxAfterRps(ctx, firstSeat = 0) {
   cancelStateSyncPlayback({ clearDuelId: true });
   clearDuelVfxLayer();
   resetTurnChangeBannerQueue();
+  resetBoardCamera();
   appState.localEngine = new DuelEngine({
     p0Name: ctx.p0Name,
     p0DeckId: ctx.p0DeckId,
@@ -3059,10 +3068,39 @@ function renderEquipArrows(state, force = false) {
 
   if (pairs.length === 0) return;
 
-  const svgRect = svg.getBoundingClientRect();
-  if (svgRect.width <= 0 || svgRect.height <= 0) return;
+  // Measure in #playmat-container's local untransformed layout coordinate space so
+  // #equip-arrows-svg (a child of #playmat-container) inherits the exact 3D tilt/orbit/pan
+  // transform without double-projecting screen-space getBoundingClientRect() boxes.
+  const localW = playmat.clientWidth;
+  const localH = playmat.clientHeight;
+  const fallbackRect = localW <= 0 || localH <= 0 ? svg.getBoundingClientRect() : null;
+  const viewW = localW > 0 ? localW : (fallbackRect?.width || 0);
+  const viewH = localH > 0 ? localH : (fallbackRect?.height || 0);
+  if (viewW <= 0 || viewH <= 0) return;
 
-  svg.setAttribute('viewBox', `0 0 ${svgRect.width} ${svgRect.height}`);
+  const getLocalCenter = (el) => {
+    if (localW > 0 && localH > 0) {
+      let x = el.offsetWidth / 2;
+      let y = el.offsetHeight / 2;
+      let cur = el;
+      while (cur && cur !== playmat) {
+        x += cur.offsetLeft;
+        y += cur.offsetTop;
+        cur = cur.offsetParent;
+      }
+      if (cur === playmat) {
+        return { x, y };
+      }
+    }
+    const baseRect = fallbackRect || svg.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return {
+      x: r.left + r.width / 2 - baseRect.left,
+      y: r.top + r.height / 2 - baseRect.top
+    };
+  };
+
+  svg.setAttribute('viewBox', `0 0 ${viewW} ${viewH}`);
   const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
   defs.innerHTML = `
     <marker id="equip-arrowhead" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
@@ -3083,12 +3121,12 @@ function renderEquipArrows(state, force = false) {
     // (e.g. equipping from Extra Deck / GY / Hand) or DEF rotation never offset the arrow.
     const fromAnchor = fromEl.closest('.zone-slot') || fromEl;
     const toAnchor = toEl.closest('.zone-slot') || toEl;
-    const r1 = fromAnchor.getBoundingClientRect();
-    const r2 = toAnchor.getBoundingClientRect();
-    const x1 = r1.left + r1.width / 2 - svgRect.left;
-    const y1 = r1.top + r1.height / 2 - svgRect.top;
-    const x2 = r2.left + r2.width / 2 - svgRect.left;
-    const y2 = r2.top + r2.height / 2 - svgRect.top;
+    const p1 = getLocalCenter(fromAnchor);
+    const p2 = getLocalCenter(toAnchor);
+    const x1 = p1.x;
+    const y1 = p1.y;
+    const x2 = p2.x;
+    const y2 = p2.y;
     const midX = (x1 + x2) / 2;
     const midY = (y1 + y2) / 2 - Math.min(48, Math.hypot(x2 - x1, y2 - y1) * 0.25);
 
@@ -6013,6 +6051,7 @@ function enterZonePickMode(card, actionPayload) {
     if (ev.key === 'Escape') clearZonePickMode(true);
   };
   const onDocClick = (ev) => {
+    if (shouldSuppressBoardClick()) return;
     if (!ev.target.closest('.zone-pick-target, #field-pick-banner')) {
       clearZonePickMode(true);
     }
@@ -7172,6 +7211,7 @@ function applyI18n() {
   updateAiDifficultyUI();
   refreshEffectChoiceModalLabels(getEffectChoiceLabels);
   appState.lingeringHud?.refreshLanguage();
+  syncBoardCameraLabels(lang);
 
   populateAiDeckDropdown();
   renderDeckSelector();
@@ -7293,6 +7333,7 @@ function leaveCurrentDuel() {
   appState.lingeringHud?.hide?.();
   cancelStateSyncPlayback({ clearDuelId: true });
   clearDuelVfxLayer();
+  resetBoardCamera();
   if (appState.gameMode === 'MULTIPLAYER') {
     appState.mpManager?.disconnectRoom();
     appState.activeRoomCode = null;
@@ -7461,7 +7502,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Close floating action popup when clicking anywhere else
   document.addEventListener('click', () => {
-    if (shouldSuppressCardClick()) return;
+    if (shouldSuppressCardClick() || shouldSuppressBoardClick()) return;
     hideActionPopup();
   });
 
@@ -7685,6 +7726,9 @@ window.addEventListener('DOMContentLoaded', () => {
   const handleToggle3d = () => {
     const next = !document.body.classList.contains('duel-3d-enabled');
     apply3dViewClass(next);
+    if (!next) {
+      resetBoardCamera();
+    }
     try {
       localStorage.setItem(DUEL_3D_VIEW_KEY, next ? '1' : '0');
     } catch {
@@ -7695,6 +7739,20 @@ window.addEventListener('DOMContentLoaded', () => {
   };
   document.getElementById('btn-toggle-3d')?.addEventListener('click', handleToggle3d);
   document.getElementById('btn-menu-3d')?.addEventListener('click', handleToggle3d);
+
+  // Interactive 3D Playmat Camera (Pan, Tilt & Orbit)
+  initBoardCamera({
+    getLang: () => appState.lang,
+    onButtonClickSfx: () => sfx.playClick(),
+    onCameraChange: ({ phase }) => {
+      if (phase === 'end' || phase === 'reset' || phase === 'reset-settled') {
+        const latestState = appState.currentState || appState.lastRenderedState;
+        if (latestState) {
+          requestAnimationFrame(() => renderEquipArrows(latestState, true));
+        }
+      }
+    }
+  });
 
   // Delegated 3D Holographic Foil Specular Glint on Desktop Hover
   const duelScreenEl = document.getElementById('screen-duel');
@@ -7708,7 +7766,7 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     };
     duelScreenEl.addEventListener('pointermove', (ev) => {
-      if (!document.body.classList.contains('duel-3d-enabled')) {
+      if (!document.body.classList.contains('duel-3d-enabled') || document.body.classList.contains('is-board-dragging')) {
         clearFoilCard();
         return;
       }
@@ -7793,7 +7851,10 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   // YGOPro Muscle Memory: Click outside unpins card command pills; Right-Click declines / cancels / passes chain!
-  document.addEventListener('click', clearPinnedCmdCards);
+  document.addEventListener('click', () => {
+    if (shouldSuppressBoardClick()) return;
+    clearPinnedCmdCards();
+  });
   document.getElementById('screen-duel')?.addEventListener('contextmenu', (ev) => {
     if (ev.target.closest('input, textarea')) return;
     ev.preventDefault();
