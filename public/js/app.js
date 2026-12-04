@@ -3594,10 +3594,16 @@ function createCardElement(card, options = {}) {
   const rawArtUrl = getCardArtUrl(card);
   const shouldRenderStandup = cardKind === 'MONSTER' && (card.zone === 'MMZ' || card.zone === 'EMZ') && !isFaceDown && !isSetOwn;
   const standupPanelHtml = shouldRenderStandup
-    ? `<div class="card-3d-standup-panel" style="--standup-accent:${standupAccent}" aria-hidden="true">
+    ? `<span class="card-3d-standup-emitter" style="--standup-accent:${standupAccent}" aria-hidden="true"></span>
+      <div class="card-3d-standup-panel" style="--standup-accent:${standupAccent}" aria-hidden="true">
         <div class="card-3d-standup-holo">
+          <span class="card-3d-standup-beam"></span>
           <span class="card-3d-standup-base"></span>
-          <img class="card-3d-standup-art is-cutout-loading" src="${rawArtUrl}" alt="" draggable="false" loading="lazy" decoding="async" />
+          <div class="card-3d-standup-figure">
+            <img class="card-3d-standup-depth card-3d-standup-depth-back is-cutout-loading" src="${rawArtUrl}" alt="" draggable="false" loading="lazy" decoding="async" />
+            <img class="card-3d-standup-depth card-3d-standup-depth-mid is-cutout-loading" src="${rawArtUrl}" alt="" draggable="false" loading="lazy" decoding="async" />
+            <img class="card-3d-standup-art is-cutout-loading" src="${rawArtUrl}" alt="" draggable="false" loading="lazy" decoding="async" />
+          </div>
           <div class="card-3d-standup-badge-row">
             <span class="card-3d-standup-stars${card.frame === 'XYZ' ? ' is-xyz' : card.frame === 'LINK' ? ' is-link' : ''}">${escapeHtml(rankOrLv)}</span>
             <span class="card-3d-standup-plate${standupModClass}">${escapeHtml(standupStatText)}</span>
@@ -3627,32 +3633,39 @@ function createCardElement(card, options = {}) {
   `;
 
   const img = el.querySelector('img.card-mini-art');
+  const standupLayers = Array.from(el.querySelectorAll('img.card-3d-standup-art, img.card-3d-standup-depth'));
   const standupImg = el.querySelector('img.card-3d-standup-art');
+  const applyStandupUrl = (url, markReady = false) => {
+    for (const layerImg of standupLayers) {
+      if (!layerImg.isConnected) continue;
+      if (layerImg.src !== url) {
+        layerImg.src = url;
+      }
+      layerImg.classList.remove('is-cutout-loading');
+      if (markReady) layerImg.classList.add('is-cutout-ready');
+    }
+  };
   if (img) {
     img.addEventListener('error', () => {
       const fallback = generateProceduralCardSvg(card);
       img.src = fallback;
-      if (standupImg) {
-        standupImg.src = fallback;
-        standupImg.classList.remove('is-cutout-loading');
+      if (standupLayers.length > 0) {
+        applyStandupUrl(fallback, false);
       }
     }, { once: true });
   }
   if (standupImg) {
     standupImg.addEventListener('error', () => {
-      standupImg.src = generateProceduralCardSvg(card);
-      standupImg.classList.remove('is-cutout-loading');
+      applyStandupUrl(generateProceduralCardSvg(card), false);
     }, { once: true });
     getCutoutArtDataUrl(card, rawArtUrl).then((cutoutUrl) => {
       if (!standupImg.isConnected || !cutoutUrl) return;
-      if (standupImg.src !== cutoutUrl) {
-        standupImg.src = cutoutUrl;
-      }
-      standupImg.classList.remove('is-cutout-loading');
-      standupImg.classList.add('is-cutout-ready');
+      applyStandupUrl(cutoutUrl, true);
     }).catch(() => {
-      if (standupImg.isConnected) {
-        standupImg.classList.remove('is-cutout-loading');
+      for (const layerImg of standupLayers) {
+        if (layerImg.isConnected) {
+          layerImg.classList.remove('is-cutout-loading');
+        }
       }
     });
   }

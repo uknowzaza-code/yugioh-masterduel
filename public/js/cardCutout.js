@@ -7,7 +7,7 @@
 import { getCardArtUrl, getSameOriginCardArtUrl } from './cardArt.js';
 
 const MAX_CUTOUT_CACHE_ENTRIES = 96;
-const MAX_CUTOUT_DIMENSION = 220;
+const MAX_CUTOUT_DIMENSION = 320;
 const IMAGE_LOAD_TIMEOUT_MS = 8000;
 
 const cutoutCache = new Map();

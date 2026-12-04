@@ -116,8 +116,18 @@ test('index.html, styles.css, and app.js satisfy 3D extruded cuboid piles, orb p
     '.card-3d-standup-art must use drop-shadow holographic rim'
   );
 
-  // app.js cutout integration and existing .duel-card:not(.face-down) invariant
+  // app.js cutout integration, volumetric multi-plane stand-up markup, and existing .duel-card:not(.face-down) invariant
   assert.match(appJs, /import\s*\{[^}]*\bgetCutoutArtDataUrl\b[^}]*\}\s*from\s*['"]\.\/cardCutout\.js['"]/);
   assert.ok(appJs.includes('is-cutout-ready'), 'app.js must upgrade .card-3d-standup-art with is-cutout-ready');
   assert.ok(appJs.includes('.duel-card:not(.face-down)'), 'app.js must keep .duel-card:not(.face-down) intact');
+  assert.ok(appJs.includes('card-3d-standup-emitter'), 'app.js must render .card-3d-standup-emitter');
+  assert.ok(appJs.includes('card-3d-standup-beam'), 'app.js must render .card-3d-standup-beam');
+  assert.ok(appJs.includes('card-3d-standup-figure'), 'app.js must render .card-3d-standup-figure');
+  assert.ok(appJs.includes('card-3d-standup-depth-back'), 'app.js must render .card-3d-standup-depth-back');
+  assert.ok(appJs.includes('card-3d-standup-depth-mid'), 'app.js must render .card-3d-standup-depth-mid');
+  assert.ok(css.includes('.card-3d-standup-emitter'), 'styles.css must style .card-3d-standup-emitter');
+  assert.ok(css.includes('.card-3d-standup-beam'), 'styles.css must style .card-3d-standup-beam');
+  assert.ok(css.includes('.card-3d-standup-depth-back'), 'styles.css must style .card-3d-standup-depth-back');
+  assert.ok(css.includes('.card-3d-standup-depth-mid'), 'styles.css must style .card-3d-standup-depth-mid');
+  assert.match(css, /\.card-3d-standup-badge-row\s*\{[\s\S]*?translateZ\(/, '.card-3d-standup-badge-row must float in 3D Z-space');
 });
