@@ -1,0 +1,20 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "reminder": "Verify the target path is strictly inside your assigned OWNS lane in lanes.md and is not in NOT TOUCH (.env, secrets/, package-lock.json, or another worker's lane)."
+      },
+      {
+        "matcher": "run_command",
+        "reminder": "Never install packages, push, merge, tag, or modify files outside your lane."
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "reminder": "Run your lane's node --check and node --test commands and record exact file paths + 1-based line numbers + last 20 lines of output before reporting [done]."
+      }
+    ]
+  }
+}

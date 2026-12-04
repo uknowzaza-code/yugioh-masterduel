@@ -264,3 +264,160 @@ test('CSS, HTML, cardAnimations.js, and app.js preserve UI/VFX/A11y contracts an
   assert.ok(appJs.includes('function syncLpDisplay('));
   assert.ok(appJs.includes('entry.rafId !== null && entry.target === clampedTarget'));
 });
+
+test('SUMMON_CINEMATIC_SPECS defines distinct multi-beat specs for RITUAL, FUSION, SYNCHRO, and XYZ', async () => {
+  const { SUMMON_CINEMATIC_SPECS, playSummonCinematic } = await import('../public/js/summonCinematics.js');
+  assert.equal(typeof playSummonCinematic, 'function');
+  assert.ok(SUMMON_CINEMATIC_SPECS && typeof SUMMON_CINEMATIC_SPECS === 'object');
+
+  const types = ['RITUAL', 'FUSION', 'SYNCHRO', 'XYZ'];
+  const stageEffects = new Set();
+  const accents = new Set();
+  for (const kind of types) {
+    const spec = SUMMON_CINEMATIC_SPECS[kind];
+    assert.ok(spec, `Missing SUMMON_CINEMATIC_SPECS.${kind}`);
+    assert.ok(Number.isFinite(spec.durationMs) && spec.durationMs > 0, `${kind}.durationMs must be positive`);
+    assert.ok(Number.isFinite(spec.slamDelayMs) && spec.slamDelayMs > 0, `${kind}.slamDelayMs must be positive`);
+    assert.ok(typeof spec.accent === 'string' && spec.accent.trim().length > 0, `${kind}.accent required`);
+    assert.ok(typeof spec.secondary === 'string' && spec.secondary.trim().length > 0, `${kind}.secondary required`);
+    assert.ok(typeof spec.stageEffect === 'string' && spec.stageEffect.trim().length > 0, `${kind}.stageEffect required`);
+    stageEffects.add(spec.stageEffect);
+    accents.add(spec.accent);
+  }
+  assert.equal(stageEffects.size, 4, 'Each summon type must have a distinct stageEffect');
+  assert.equal(accents.size, 4, 'Each summon type must have a distinct accent');
+});
+
+test('playSummonCinematic spawns multi-beat VFX within PC/Mobile caps, handles reduced-motion, and ignores NaN coords', async () => {
+  const { playSummonCinematic } = await import('../public/js/summonCinematics.js');
+  const types = ['RITUAL', 'FUSION', 'SYNCHRO', 'XYZ'];
+
+  // PC (1440): <= 260 active particles, effects > 0, _tick() safe
+  withMockBrowser({ width: 1440, reducedMotion: false }, () => {
+    for (const kind of types) {
+      vfx3d.clearVfx3d();
+      const handle = playSummonCinematic(kind, {
+        cx: 640,
+        cy: 420,
+        materialPoints: [{ x: 320, y: 520 }, { x: 480, y: 520 }],
+        isBoss: true,
+        vfx3d
+      });
+      assert.ok(vfx3d.effects.length > 0, `PC ${kind} must spawn vfx3d effects`);
+      const activePc = vfx3d.particles.filter((p) => p.active).length;
+      assert.ok(activePc <= 260, `PC ${kind} active particles (${activePc}) must not exceed 260`);
+      assert.doesNotThrow(() => vfx3d._tick(performance.now() + 16));
+      if (typeof handle === 'function') handle();
+      else if (handle && typeof handle.cancel === 'function') handle.cancel();
+    }
+
+    // NaN coordinates must be safely ignored
+    vfx3d.clearVfx3d();
+    playSummonCinematic('FUSION', { cx: NaN, cy: 420, materialPoints: [], vfx3d });
+    playSummonCinematic('XYZ', { cx: 640, cy: Infinity, materialPoints: [], vfx3d });
+    assert.equal(vfx3d.effects.length, 0, 'NaN/Infinity coordinates must not spawn cinematic effects');
+  });
+
+  // Mobile (390): <= 120 active particles, effects > 0, _tick() safe
+  withMockBrowser({ width: 390, reducedMotion: false }, () => {
+    vfx3d.width = 390;
+    vfx3d.height = 844;
+    for (const kind of types) {
+      vfx3d.clearVfx3d();
+      const handle = playSummonCinematic(kind, {
+        cx: 195,
+        cy: 420,
+        materialPoints: [{ x: 90, y: 520 }, { x: 300, y: 520 }],
+        isBoss: true,
+        vfx3d
+      });
+      assert.ok(vfx3d.effects.length > 0, `Mobile ${kind} must spawn vfx3d effects`);
+      const activeMobile = vfx3d.particles.filter((p) => p.active).length;
+      assert.ok(activeMobile <= 120, `Mobile ${kind} active particles (${activeMobile}) must not exceed 120`);
+      assert.doesNotThrow(() => vfx3d._tick(performance.now() + 16));
+      if (typeof handle === 'function') handle();
+      else if (handle && typeof handle.cancel === 'function') handle.cancel();
+    }
+  });
+
+  // prefers-reduced-motion: reduce spawns 0 effects or particles
+  withMockBrowser({ width: 1440, reducedMotion: true }, () => {
+    for (const kind of types) {
+      vfx3d.clearVfx3d();
+      const handle = playSummonCinematic(kind, {
+        cx: 640,
+        cy: 420,
+        materialPoints: [{ x: 320, y: 520 }],
+        isBoss: true,
+        vfx3d
+      });
+      assert.equal(vfx3d.getActiveVfxCount(), 0, `Reduced-motion ${kind} must spawn 0 effects/particles`);
+      if (typeof handle === 'function') handle();
+      else if (handle && typeof handle.cancel === 'function') handle.cancel();
+    }
+  });
+});
+
+test('cardAnimations.js integrates playSummonCinematic while preserving Test 19a and Test 20 invariants', () => {
+  const animJs = fs.readFileSync('public/js/cardAnimations.js', 'utf8');
+  assert.match(animJs, /import\s*\{[^}]*\bplaySummonCinematic\b[^}]*\}\s*from\s*['"]\.\/summonCinematics\.js['"]/);
+  assert.ok(animJs.includes('const opp = newState.players[oppIdx];'), 'Test 19a invariant must be preserved');
+  assert.ok(animJs.includes('const TURN_BANNER_DURATION_MS = 1500;'), 'Test 20 invariant must be preserved');
+});
+
+test('audioEngine.playSummon handles RITUAL, FUSION, SYNCHRO, XYZ cleanly and respects mobile voice budget discipline', () => {
+  const types = ['RITUAL', 'FUSION', 'SYNCHRO', 'XYZ'];
+
+  withMockBrowser({ width: 390 }, () => {
+    assert.equal(sfx.maxVoices, 10, 'Mobile voice budget must remain 10');
+
+    // Safe no-throw when AudioContext is unavailable in Node
+    for (const kind of types) {
+      assert.doesNotThrow(() => sfx.playSummon(kind, 195, true));
+    }
+
+    // Voice budget discipline on mobile with mocked AudioContext
+    const prevEnsureCtx = sfx.ensureCtx;
+    const prevTrackVoice = sfx._trackVoice;
+    const prevNoiseBuffer = sfx.noiseBuffer;
+    const prevSfxBus = sfx.sfxBus;
+    const prevMuted = sfx.sfxMuted;
+    const prevActive = sfx.activeVoices;
+
+    const makeParam = () => ({ setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
+    const mockAudioCtx = {
+      currentTime: 0,
+      createOscillator: () => ({ type: 'sine', frequency: makeParam(), connect() {}, start() {}, stop() {} }),
+      createGain: () => ({ gain: makeParam(), connect() {} }),
+      createBiquadFilter: () => ({ type: 'lowpass', frequency: makeParam(), Q: makeParam(), connect() {} }),
+      createBufferSource: () => ({ buffer: null, connect() {}, start() {} }),
+      createStereoPanner: () => ({ pan: makeParam(), connect() {} })
+    };
+
+    try {
+      sfx.sfxMuted = false;
+      sfx.noiseBuffer = {};
+      sfx.sfxBus = {};
+      sfx.ensureCtx = () => mockAudioCtx;
+      sfx._trackVoice = () => {
+        sfx.activeVoices++;
+      };
+
+      for (const kind of types) {
+        sfx.activeVoices = 0;
+        sfx.playSummon(kind, 195, true);
+        assert.ok(
+          sfx.activeVoices <= sfx.maxVoices,
+          `Mobile ${kind} boss playSummon spawned ${sfx.activeVoices} voices, exceeding mobile budget ${sfx.maxVoices}`
+        );
+      }
+    } finally {
+      sfx.ensureCtx = prevEnsureCtx;
+      sfx._trackVoice = prevTrackVoice;
+      sfx.noiseBuffer = prevNoiseBuffer;
+      sfx.sfxBus = prevSfxBus;
+      sfx.sfxMuted = prevMuted;
+      sfx.activeVoices = prevActive;
+    }
+  });
+});

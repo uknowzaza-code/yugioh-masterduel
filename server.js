@@ -37,6 +37,100 @@ const PORT = Number(process.env.PORT || 3000);
 const CUSTOM_CARDS_FILE = path.join(__dirname, 'src', 'cards', 'custom_cards.json');
 const CUSTOM_DECKS_FILE = path.join(__dirname, 'src', 'cards', 'custom_decks.json');
 const staticGzipCache = new Map();
+const cardArtProxyCache = new Map();
+const cardArtInFlight = new Map();
+const MAX_CARD_ART_CACHE_ENTRIES = 256;
+const MAX_CARD_ART_BYTES = 2 * 1024 * 1024;
+const CARD_ART_TIMEOUT_MS = 5000;
+const CARD_ART_PASSCODE_RE = /^\d{4,10}$/;
+
+function validateCardArtPasscode(raw) {
+  const value = typeof raw === 'string'
+    ? raw
+    : (typeof raw === 'number' && Number.isInteger(raw) ? String(raw) : '');
+  return CARD_ART_PASSCODE_RE.test(value) ? value : null;
+}
+
+function getCachedCardArt(passcode) {
+  const entry = cardArtProxyCache.get(passcode);
+  if (!entry) return null;
+  cardArtProxyCache.delete(passcode);
+  cardArtProxyCache.set(passcode, entry);
+  return entry;
+}
+
+function setCachedCardArt(passcode, entry) {
+  if (cardArtProxyCache.has(passcode)) {
+    cardArtProxyCache.delete(passcode);
+  } else if (cardArtProxyCache.size >= MAX_CARD_ART_CACHE_ENTRIES) {
+    const oldestKey = cardArtProxyCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      cardArtProxyCache.delete(oldestKey);
+    }
+  }
+  cardArtProxyCache.set(passcode, entry);
+}
+
+function sendCardArtResponse(res, entry) {
+  res.writeHead(200, {
+    'Content-Type': entry.contentType,
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff',
+    'Cross-Origin-Resource-Policy': 'same-origin'
+  });
+  res.end(entry.buffer);
+}
+
+async function fetchUpstreamCardArt(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CARD_ART_TIMEOUT_MS);
+  try {
+    const upstream = await fetch(url, { signal: controller.signal });
+    if (!upstream.ok) {
+      return { ok: false, status: upstream.status };
+    }
+    const rawContentType = upstream.headers.get('content-type') || '';
+    const contentType = rawContentType.split(';')[0].trim().toLowerCase();
+    if (!contentType.startsWith('image/')) {
+      return { ok: false, status: 502 };
+    }
+    const contentLength = Number(upstream.headers.get('content-length') || 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_CARD_ART_BYTES) {
+      return { ok: false, status: 502 };
+    }
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+    if (buffer.byteLength === 0 || buffer.byteLength > MAX_CARD_ART_BYTES) {
+      return { ok: false, status: 502 };
+    }
+    return { ok: true, buffer, contentType };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function resolveCardArtWithFallback(passcode) {
+  const primaryUrl = `https://images.ygoprodeck.com/images/cards_cropped/${passcode}.jpg`;
+  const fallbackUrl = `https://images.ygoprodeck.com/images/cards/${passcode}.jpg`;
+
+  let primaryResult;
+  try {
+    primaryResult = await fetchUpstreamCardArt(primaryUrl);
+  } catch {
+    primaryResult = { ok: false, status: 502 };
+  }
+  if (primaryResult.ok) return primaryResult;
+
+  let fallbackResult;
+  try {
+    fallbackResult = await fetchUpstreamCardArt(fallbackUrl);
+  } catch {
+    fallbackResult = { ok: false, status: 502 };
+  }
+  if (fallbackResult.ok) return fallbackResult;
+
+  const finalStatus = (primaryResult.status === 404 || fallbackResult.status === 404) ? 404 : 502;
+  return { ok: false, status: finalStatus };
+}
 
 // Load persisted custom cards on startup
 function loadPersistedCustomCards() {
@@ -380,6 +474,46 @@ function getPublicRoomList() {
 const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(parsedUrl.pathname);
+
+  // API: Same-origin card art proxy with strict numeric passcode validation & bounded LRU cache
+  if (pathname.startsWith('/api/card-art/') && req.method === 'GET') {
+    const rawPasscode = pathname.slice('/api/card-art/'.length);
+    const passcode = validateCardArtPasscode(rawPasscode);
+    if (!passcode) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Invalid passcode' }));
+      return;
+    }
+
+    const cached = getCachedCardArt(passcode);
+    if (cached) {
+      sendCardArtResponse(res, cached);
+      return;
+    }
+
+    let pending = cardArtInFlight.get(passcode);
+    if (!pending) {
+      pending = resolveCardArtWithFallback(passcode).finally(() => {
+        cardArtInFlight.delete(passcode);
+      });
+      cardArtInFlight.set(passcode, pending);
+    }
+
+    const result = await pending;
+    if (!result.ok) {
+      const status = result.status === 404 ? 404 : 502;
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({
+        error: status === 404 ? 'Card art not found' : 'Upstream card art fetch failed'
+      }));
+      return;
+    }
+
+    const entry = { buffer: result.buffer, contentType: result.contentType };
+    setCachedCardArt(passcode, entry);
+    sendCardArtResponse(res, entry);
+    return;
+  }
 
   // API: Google Translate proxy for Thai card text (with in-memory cache)
   if (pathname === '/api/translate' && req.method === 'POST') {

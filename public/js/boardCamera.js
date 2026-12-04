@@ -7,12 +7,15 @@
 
 import {
   BOARD_CAMERA_LIMITS,
+  DEFAULT_AUTO_RETURN_MS,
   createBoardCameraState,
   getResponsiveCameraDefaults,
   applyPanDelta,
   applyTiltDelta,
   isCameraModified,
+  normalizeAutoReturnMs,
   resetCamera,
+  shouldScheduleAutoReturn,
   updateCameraDefaults
 } from '/js/boardCameraState.js';
 import { t } from '/js/i18n.js';
@@ -69,6 +72,47 @@ let onCameraChangeCb = null;
 let getLangCb = () => 'en';
 let onButtonSfxCb = null;
 let resetTransitionTimer = null;
+let configuredAutoReturnMs = DEFAULT_AUTO_RETURN_MS;
+let autoReturnTimer = null;
+let isBoardDragging = false;
+
+function cancelAutoReturn() {
+  if (autoReturnTimer !== null) {
+    clearTimeout(autoReturnTimer);
+    autoReturnTimer = null;
+  }
+}
+
+function scheduleAutoReturn() {
+  cancelAutoReturn();
+  if (
+    !shouldScheduleAutoReturn(cameraState, {
+      isDragging: isBoardDragging,
+      eligible: isViewport3dEligible(),
+      delayMs: configuredAutoReturnMs
+    })
+  ) {
+    return;
+  }
+  autoReturnTimer = setTimeout(() => {
+    autoReturnTimer = null;
+    if (isBoardDragging || !isViewport3dEligible() || !isCameraModified(cameraState)) {
+      return;
+    }
+    if (typeof document !== 'undefined' && document.body?.classList.contains('is-card-dragging')) {
+      scheduleAutoReturn();
+      return;
+    }
+    resetBoardCamera({ announce: false });
+  }, configuredAutoReturnMs);
+}
+
+/**
+ * Cancel any pending idle auto-return timer (e.g. during modal or tutorial focus).
+ */
+export function cancelBoardCameraAutoReturn() {
+  cancelAutoReturn();
+}
 
 function resolveLang() {
   try {
@@ -186,10 +230,14 @@ export function setBoardCameraMode(mode, { announce = false } = {}) {
     announceLive(t(resolveLang(), nextMode === 'pan' ? 'boardCamAnnounceModePan' : 'boardCamAnnounceModeRotate'));
   }
   onCameraChangeCb?.({ phase: 'mode', state: { ...cameraState }, modified: isCameraModified(cameraState) });
+  if (isCameraModified(cameraState)) {
+    scheduleAutoReturn();
+  }
   return nextMode;
 }
 
 export function resetBoardCamera({ announce = false } = {}) {
+  cancelAutoReturn();
   if (typeof activeDragAbort === 'function') {
     activeDragAbort();
   }
@@ -197,6 +245,7 @@ export function resetBoardCamera({ announce = false } = {}) {
   suppressNextSyntheticClick = false;
   const defaults = getResponsiveCameraDefaults(typeof window !== 'undefined' ? window.innerWidth : 1440);
   cameraState = resetCamera(updateCameraDefaults(cameraState, defaults));
+  cancelAutoReturn();
   applyCameraToDom();
 
   if (announce) {
@@ -221,17 +270,27 @@ export function resetBoardCamera({ announce = false } = {}) {
 
 /**
  * Initialize interactive 3D playmat camera listeners and command rail controls.
- * @param {{ onCameraChange?: Function, getLang?: () => string, onButtonClickSfx?: () => void }} [options]
+ * @param {{ onCameraChange?: Function, getLang?: () => string, onButtonClickSfx?: () => void, autoReturnMs?: number }} [options]
  */
-export function initBoardCamera({ onCameraChange = null, getLang = null, onButtonClickSfx = null } = {}) {
+export function initBoardCamera({
+  onCameraChange = null,
+  getLang = null,
+  onButtonClickSfx = null,
+  autoReturnMs = DEFAULT_AUTO_RETURN_MS
+} = {}) {
   if (typeof initializedCleanup === 'function') {
     initializedCleanup();
     initializedCleanup = null;
   }
 
+  cancelAutoReturn();
+  isBoardDragging = false;
+  configuredAutoReturnMs = normalizeAutoReturnMs(autoReturnMs);
   onCameraChangeCb = typeof onCameraChange === 'function' ? onCameraChange : null;
   getLangCb = typeof getLang === 'function' ? getLang : () => document.documentElement?.lang || 'en';
   onButtonSfxCb = typeof onButtonClickSfx === 'function' ? onButtonClickSfx : null;
+
+  let isDestroyed = false;
 
   const defaults = getResponsiveCameraDefaults(typeof window !== 'undefined' ? window.innerWidth : 1440);
   cameraState = createBoardCameraState({ ...defaults, mode: 'rotate' });
@@ -270,6 +329,8 @@ export function initBoardCamera({ onCameraChange = null, getLang = null, onButto
     if (downEvent.isPrimary === false) return;
     if (!isBoardCameraActive()) return;
     if (isTargetExcluded(downEvent.target, downEvent)) return;
+
+    cancelAutoReturn();
 
     // Cancel any leftover gesture before starting a new one
     if (typeof activeDragAbort === 'function') {
@@ -336,6 +397,7 @@ export function initBoardCamera({ onCameraChange = null, getLang = null, onButto
 
       const dragged = isDragging;
       isDragging = false;
+      isBoardDragging = false;
       if (activeDragAbort === abortDrag) {
         activeDragAbort = null;
       }
@@ -344,6 +406,7 @@ export function initBoardCamera({ onCameraChange = null, getLang = null, onButto
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleCancel);
       window.removeEventListener('blur', handleCancel);
+      battlefieldEl.removeEventListener('lostpointercapture', handleCancel);
       document.removeEventListener('keydown', handleDragKeyDown);
       document.removeEventListener('visibilitychange', handleVisibility);
 
@@ -357,6 +420,10 @@ export function initBoardCamera({ onCameraChange = null, getLang = null, onButto
           state: { ...cameraState },
           modified: isCameraModified(cameraState)
         });
+      }
+
+      if (!isDestroyed) {
+        scheduleAutoReturn();
       }
     };
 
@@ -383,6 +450,8 @@ export function initBoardCamera({ onCameraChange = null, getLang = null, onButto
         if (dist < BOARD_CAMERA_LIMITS.DRAG_THRESHOLD_PX) return;
 
         isDragging = true;
+        isBoardDragging = true;
+        cancelAutoReturn();
         document.body?.classList.add('is-board-dragging');
         try {
           window.getSelection?.()?.removeAllRanges?.();
@@ -436,6 +505,7 @@ export function initBoardCamera({ onCameraChange = null, getLang = null, onButto
     window.addEventListener('pointerup', handleUp);
     window.addEventListener('pointercancel', handleCancel);
     window.addEventListener('blur', handleCancel);
+    battlefieldEl.addEventListener('lostpointercapture', handleCancel);
     document.addEventListener('keydown', handleDragKeyDown);
     document.addEventListener('visibilitychange', handleVisibility);
   };
@@ -504,8 +574,11 @@ export function initBoardCamera({ onCameraChange = null, getLang = null, onButto
     if (resizeRafId !== null) return;
     resizeRafId = requestAnimationFrame(() => {
       resizeRafId = null;
-      if (!isViewport3dEligible() && typeof activeDragAbort === 'function') {
-        activeDragAbort();
+      if (!isViewport3dEligible()) {
+        cancelAutoReturn();
+        if (typeof activeDragAbort === 'function') {
+          activeDragAbort();
+        }
       }
       const nextDefaults = getResponsiveCameraDefaults(window.innerWidth);
       cameraState = updateCameraDefaults(cameraState, nextDefaults);
@@ -524,9 +597,13 @@ export function initBoardCamera({ onCameraChange = null, getLang = null, onButto
   resetBtn?.addEventListener('click', handleResetClick);
 
   const destroy = () => {
+    isDestroyed = true;
+    cancelAutoReturn();
     if (typeof activeDragAbort === 'function') {
       activeDragAbort();
     }
+    isBoardDragging = false;
+    cancelAutoReturn();
     if (resizeRafId !== null) {
       cancelAnimationFrame(resizeRafId);
       resizeRafId = null;

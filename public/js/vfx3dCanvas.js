@@ -304,9 +304,321 @@ class Vfx3dCanvasEngine {
     ctx.restore();
   }
 
+  _drawTilted3dPolygon(ctx, cx, cy, radius, sides, tiltX, rotZ, color, lineWidth, alpha, dash = null) {
+    const cosTilt = Math.cos(tiltX);
+    const sinTilt = Math.sin(tiltX);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(0.5, lineWidth);
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath();
+    for (let i = 0; i <= sides; i++) {
+      const a = (i / sides) * TWO_PI + rotZ;
+      const rx = Math.cos(a) * radius;
+      const ry = Math.sin(a) * radius;
+      const pt = project3d(cx, cy, rx, ry * cosTilt, ry * sinTilt);
+      if (i === 0) ctx.moveTo(pt.sx, pt.sy);
+      else ctx.lineTo(pt.sx, pt.sy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawStageVignette(ctx, vw, vh, cx, cy, edgeColor, alpha) {
+    if (alpha <= 0.005) return;
+    const maxR = Math.max(vw, vh) * 0.72;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = Math.max(0, Math.min(0.55, alpha));
+    const grad = ctx.createRadialGradient(cx, cy, Math.max(24, maxR * 0.14), cx, cy, maxR);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(1, edgeColor);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+  }
+
+  _drawSpiralArm(ctx, cx, cy, maxR, startAngle, turns, dir, color, lineWidth, alpha, steps = 26) {
+    if (alpha <= 0.005) return;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(0.6, lineWidth);
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const r = Math.max(4, maxR * (1 - u * 0.9));
+      const a = startAngle + dir * u * TWO_PI * turns;
+      const pt = project3d(cx, cy, Math.cos(a) * r, Math.sin(a) * r * 0.62, Math.sin(a) * r * 0.42);
+      if (i === 0) ctx.moveTo(pt.sx, pt.sy);
+      else ctx.lineTo(pt.sx, pt.sy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _renderStageFlash(ctx, fx, t, vw, vh) {
+    const pulse = Math.sin(t * Math.PI);
+    const alpha = pulse * (fx.isBoss ? 0.44 : 0.32);
+    if (alpha <= 0.005) return;
+    const rad = Math.max(120, Math.max(vw, vh) * (0.38 + easeOutExpo(t) * 0.45));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const grad = ctx.createRadialGradient(fx.cx, fx.cy, 4, fx.cx, fx.cy, rad);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.24, fx.color);
+    grad.addColorStop(0.6, fx.secondary || fx.color);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+  }
+
+  _renderRitualAltarStage(ctx, fx, t, vw, vh) {
+    const env = t < 0.16 ? t / 0.16 : (t > 0.78 ? (1 - t) / 0.22 : 1);
+    const burst = t >= 0.38 ? Math.min(1, (t - 0.38) / 0.62) : 0;
+    const stageScale = Math.min(vw, vh);
+
+    // Beat 1: Full-stage cobalt dimensional vignette & rotating 3D sacred octagram altar
+    this._drawStageVignette(ctx, vw, vh, fx.cx, fx.cy, 'rgba(8, 28, 72, 0.72)', env * 0.44);
+    const altarR = Math.max(70, stageScale * 0.24) * (0.72 + easeOutCubic(Math.min(1, t * 1.4)) * 0.38 + burst * 0.22);
+    const rot = t * 2.6;
+    this._drawTilted3dRing(ctx, fx.cx, fx.cy, altarR * 1.15, 0.96, rot, 0, '#38bdf8', 2.8, env * 0.85, [12, 6]);
+    this._drawTilted3dRing(ctx, fx.cx, fx.cy, altarR * 0.92, 0.96, -rot * 1.3, 0, '#e0f2fe', 1.5, env * 0.68);
+    this._drawTilted3dPolygon(ctx, fx.cx, fx.cy, altarR * 0.84, 4, 0.96, rot, '#60a5fa', 2.2, env * 0.86);
+    this._drawTilted3dPolygon(ctx, fx.cx, fx.cy, altarR * 0.84, 4, 0.96, rot + Math.PI * 0.25, '#38bdf8', 2.2, env * 0.86);
+
+    // Beat 2: Ascending azure tribute flame pillars spiraling inward toward target
+    const pillarCount = isMobileViewport() ? 4 : 6;
+    const spiralPhase = Math.min(1, t / 0.68);
+    for (let i = 0; i < pillarCount; i++) {
+      const a = (i / pillarCount) * TWO_PI + t * 4.4;
+      const r = altarR * (1.05 - easeOutCubic(spiralPhase) * 0.88);
+      const pt = project3d(fx.cx, fx.cy, Math.cos(a) * r, Math.sin(a) * r * 0.54, Math.sin(a) * r * 0.35);
+      const flameH = (42 + 48 * Math.sin(spiralPhase * Math.PI)) * pt.scale;
+      const flameAlpha = Math.sin(spiralPhase * Math.PI) * 0.78;
+      if (flameAlpha > 0.01) {
+        const fg = ctx.createLinearGradient(pt.sx, pt.sy - flameH, pt.sx, pt.sy + 14);
+        fg.addColorStop(0, 'rgba(224, 242, 254, 0)');
+        fg.addColorStop(0.5, 'rgba(96, 165, 250, 0.85)');
+        fg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.save();
+        ctx.globalAlpha = flameAlpha;
+        ctx.fillStyle = fg;
+        ctx.fillRect(pt.sx - 6, pt.sy - flameH, 12, flameH + 14);
+        ctx.restore();
+      }
+    }
+
+    // Beat 3: Radiant vertical light pillar & crystalline shockwave at burst beat
+    if (burst > 0) {
+      const beamAlpha = Math.sin(burst * Math.PI) * 0.82;
+      const bw = 28 + easeOutExpo(burst) * 56;
+      const bg = ctx.createLinearGradient(fx.cx, 0, fx.cx, vh);
+      bg.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      bg.addColorStop(0.45, 'rgba(96, 165, 250, 0.78)');
+      bg.addColorStop(0.55, 'rgba(224, 242, 254, 0.95)');
+      bg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.save();
+      ctx.globalAlpha = beamAlpha;
+      ctx.fillStyle = bg;
+      ctx.fillRect(fx.cx - bw * 0.5, 0, bw, vh);
+      ctx.restore();
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, 24 + easeOutExpo(burst) * stageScale * 0.38, 0.92, -burst * 2.4, 0, '#e0f2fe', 3.4 * (1 - burst) + 0.7, (1 - burst) * 0.92);
+    }
+  }
+
+  _renderFusionVortexStage(ctx, fx, t, vw, vh) {
+    const env = t < 0.14 ? t / 0.14 : (t > 0.80 ? (1 - t) / 0.20 : 1);
+    const collapseT = Math.min(1, t / 0.56);
+    const burst = t >= 0.40 ? Math.min(1, (t - 0.40) / 0.60) : 0;
+    const maxR = Math.max(vw, vh) * 0.42 * (1 - easeOutCubic(collapseT) * 0.45);
+
+    // Beat 1: Full-stage magenta/crimson dimensional vortex + counter-rotating spiral arms
+    this._drawStageVignette(ctx, vw, vh, fx.cx, fx.cy, 'rgba(52, 8, 56, 0.76)', env * 0.45);
+    const armSteps = isMobileViewport() ? 18 : 26;
+    this._drawSpiralArm(ctx, fx.cx, fx.cy, maxR, t * 5.2, 1.85, 1, '#f43f5e', 3.6, env * 0.85, armSteps);
+    this._drawSpiralArm(ctx, fx.cx, fx.cy, maxR * 0.95, t * 5.2 + Math.PI, 1.85, 1, '#8b5cf6', 3.4, env * 0.85, armSteps);
+    this._drawSpiralArm(ctx, fx.cx, fx.cy, maxR * 0.78, -t * 6.4 + 0.8, 1.4, -1, '#e879f9', 2.4, env * 0.78, armSteps);
+
+    // Beat 2: Orbiting material fusion spirit wisps collapsing into a white-hot singularity
+    const wispCount = Math.max(2, Math.min(4, fx.materialCount || 2));
+    if (collapseT < 1) {
+      const wispR = Math.max(12, Math.min(vw, vh) * 0.22 * (1 - easeOutCubic(collapseT) * 0.86));
+      for (let i = 0; i < wispCount; i++) {
+        const a = (i / wispCount) * TWO_PI + t * 8.5;
+        const pt = project3d(fx.cx, fx.cy, Math.cos(a) * wispR, Math.sin(a) * wispR * 0.58, Math.sin(a) * wispR * 0.4);
+        ctx.save();
+        ctx.globalAlpha = Math.sin(collapseT * Math.PI) * 0.95;
+        ctx.fillStyle = i % 2 === 0 ? '#f43f5e' : '#e879f9';
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, Math.max(2, 7.5 * pt.scale), 0, TWO_PI);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, Math.max(1.2, 3.6 * pt.scale), 0, TWO_PI);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Beat 3: White-hot singularity eruption & chromatic shockwave
+    if (burst > 0) {
+      const coreR = Math.max(8, 22 + easeOutExpo(burst) * Math.min(vw, vh) * 0.24);
+      const cg = ctx.createRadialGradient(fx.cx, fx.cy, 2, fx.cx, fx.cy, coreR);
+      cg.addColorStop(0, '#ffffff');
+      cg.addColorStop(0.32, 'rgba(232, 121, 249, 0.88)');
+      cg.addColorStop(0.68, 'rgba(244, 63, 94, 0.42)');
+      cg.addColorStop(1, 'rgba(139, 92, 246, 0)');
+      ctx.save();
+      ctx.globalAlpha = (1 - burst) * 0.94;
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(fx.cx, fx.cy, coreR, 0, TWO_PI);
+      ctx.fill();
+      ctx.restore();
+
+      const shockR = 26 + easeOutExpo(burst) * Math.min(vw, vh) * 0.42;
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, shockR, 0.92, burst * 4, 0, '#e879f9', 3.6 * (1 - burst) + 0.6, (1 - burst) * 0.92);
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, shockR * 0.74, 0.78, -burst * 5, 0, '#f43f5e', 2.4 * (1 - burst) + 0.5, (1 - burst) * 0.84);
+    }
+  }
+
+  _renderSynchroHighwayStage(ctx, fx, t, vw, vh) {
+    const env = t < 0.14 ? t / 0.14 : (t > 0.78 ? (1 - t) / 0.22 : 1);
+    const alignT = Math.min(1, t / 0.55);
+    const burst = t >= 0.38 ? Math.min(1, (t - 0.38) / 0.62) : 0;
+
+    // Beat 1: Full-stage emerald warp speed-lines streaking radially across the stage
+    const rayCount = isMobileViewport() ? 10 : 16;
+    const maxRay = Math.max(vw, vh) * 0.68;
+    ctx.save();
+    ctx.globalAlpha = env * 0.64;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < rayCount; i++) {
+      const a = (i / rayCount) * TWO_PI + 0.17;
+      const r0 = maxRay * ((t * 1.9 + i * 0.13) % 1);
+      const r1 = r0 + 54 + (i % 3) * 26;
+      ctx.strokeStyle = i % 2 === 0 ? '#4ade80' : '#86efac';
+      ctx.lineWidth = i % 3 === 0 ? 2.4 : 1.4;
+      ctx.beginPath();
+      ctx.moveTo(fx.cx + Math.cos(a) * r0, fx.cy + Math.sin(a) * r0);
+      ctx.lineTo(fx.cx + Math.cos(a) * r1, fx.cy + Math.sin(a) * r1);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3D perspective concentric emerald Tuner level-rings expanding and aligning horizontally
+    const ringCount = Math.min(5, Math.max(3, Math.floor((fx.levelOrRank || 6) / 2)));
+    for (let rIdx = 0; rIdx < ringCount; rIdx++) {
+      const spreadX = (rIdx - (ringCount - 1) * 0.5) * (1 - easeOutCubic(alignT)) * 84;
+      const yOff = -48 + rIdx * 24 + easeOutCubic(alignT) * 24;
+      const rad = 42 + rIdx * 13 + burst * 48;
+      this._drawTilted3dRing(
+        ctx, fx.cx + spreadX, fx.cy + yOff, rad, 1.08,
+        t * 5.2 * (rIdx % 2 === 0 ? 1 : -1), 0,
+        rIdx === 1 ? '#f0fdf4' : '#4ade80',
+        2.8 * env + 0.5, env * (1 - burst * 0.45) * 0.9
+      );
+    }
+
+    // Beat 2: Emerald-white light highway + descending star-beacons into target
+    const hwAlpha = Math.sin(Math.min(1, t / 0.85) * Math.PI) * 0.78;
+    const hwWidth = 34 + burst * 52;
+    const hwGrad = ctx.createLinearGradient(fx.cx, 0, fx.cx, vh);
+    hwGrad.addColorStop(0, 'rgba(74, 222, 128, 0)');
+    hwGrad.addColorStop(0.42, 'rgba(134, 239, 172, 0.74)');
+    hwGrad.addColorStop(0.55, 'rgba(240, 253, 244, 0.95)');
+    hwGrad.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    ctx.save();
+    ctx.globalAlpha = hwAlpha;
+    ctx.fillStyle = hwGrad;
+    ctx.fillRect(fx.cx - hwWidth * 0.5, 0, hwWidth, vh);
+    ctx.restore();
+
+    const starCount = Math.min(4, Math.max(2, fx.materialCount || 2));
+    if (alignT < 1) {
+      for (let s = 0; s < starCount; s++) {
+        const sy = (fx.cy - vh * 0.34) + easeOutCubic(alignT) * (vh * 0.34) - s * 22 * (1 - alignT);
+        ctx.save();
+        ctx.globalAlpha = Math.sin(alignT * Math.PI) * 0.95;
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(fx.cx, sy, 5.2, 0, TWO_PI);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Beat 3: Supersonic emerald-white burst shockwave
+    if (burst > 0) {
+      const shockR = 26 + easeOutExpo(burst) * Math.min(vw, vh) * 0.42;
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, shockR, 0.96, burst * 3.8, 0, '#f0fdf4', 3.4 * (1 - burst) + 0.6, (1 - burst) * 0.92);
+    }
+  }
+
+  _renderXyzOverlayStage(ctx, fx, t, vw, vh) {
+    const env = t < 0.15 ? t / 0.15 : (t > 0.80 ? (1 - t) / 0.20 : 1);
+    const pullT = Math.min(1, t / 0.56);
+    const burst = t >= 0.42 ? Math.min(1, (t - 0.42) / 0.58) : 0;
+    const stageScale = Math.min(vw, vh);
+
+    // Beat 1: Deep cosmic nebula vignette + dark-matter Overlay Network spiral vortex
+    this._drawStageVignette(ctx, vw, vh, fx.cx, fx.cy, 'rgba(10, 6, 30, 0.84)', env * 0.48);
+    const maxR = Math.max(vw, vh) * 0.45 * (1 - easeOutCubic(pullT) * 0.42);
+    const armSteps = isMobileViewport() ? 18 : 26;
+    this._drawSpiralArm(ctx, fx.cx, fx.cy, maxR, -t * 5.8, 2.0, -1, '#6366f1', 3.4, env * 0.86, armSteps);
+    this._drawSpiralArm(ctx, fx.cx, fx.cy, maxR * 0.86, -t * 5.8 + Math.PI, 1.9, -1, '#a855f7', 2.8, env * 0.84, armSteps);
+
+    // Beat 2: Golden material streaks curving in orbital arcs into the black-hole core
+    const matCount = Math.max(2, Math.min(4, fx.materialCount || 2));
+    if (pullT < 1) {
+      const orbitR = Math.max(10, stageScale * 0.25 * (1 - easeOutCubic(pullT) * 0.88));
+      for (let i = 0; i < matCount; i++) {
+        const a = (i / matCount) * TWO_PI - t * 9.5;
+        const pt = project3d(fx.cx, fx.cy, Math.cos(a) * orbitR, Math.sin(a) * orbitR * 0.56, Math.sin(a) * orbitR * 0.38);
+        ctx.save();
+        ctx.globalAlpha = Math.sin(pullT * Math.PI) * 0.95;
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, Math.max(2, 6.8 * pt.scale), 0, TWO_PI);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, Math.max(1.2, 3.2 * pt.scale), 0, TWO_PI);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Beat 3: Golden supernova shockwave + spinning Xyz overlay halo lock-in
+    if (burst > 0) {
+      const novaR = Math.max(10, 20 + easeOutExpo(burst) * stageScale * 0.26);
+      const ng = ctx.createRadialGradient(fx.cx, fx.cy, 2, fx.cx, fx.cy, novaR);
+      ng.addColorStop(0, '#ffffff');
+      ng.addColorStop(0.32, 'rgba(251, 191, 36, 0.9)');
+      ng.addColorStop(0.7, 'rgba(168, 85, 247, 0.35)');
+      ng.addColorStop(1, 'rgba(99, 102, 241, 0)');
+      ctx.save();
+      ctx.globalAlpha = (1 - burst) * 0.94;
+      ctx.fillStyle = ng;
+      ctx.beginPath();
+      ctx.arc(fx.cx, fx.cy, novaR, 0, TWO_PI);
+      ctx.fill();
+      ctx.restore();
+
+      const haloR = 30 + easeOutExpo(burst) * stageScale * 0.40;
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, haloR, 0.98, -burst * 6.5, 0, '#fbbf24', 3.6 * (1 - burst) + 0.8, (1 - burst) * 0.95, [14, 7]);
+      this._drawTilted3dRing(ctx, fx.cx, fx.cy, haloR * 0.68, 0.76, burst * 8.2, 0, '#a855f7', 2.4 * (1 - burst) + 0.5, (1 - burst) * 0.86);
+    }
+  }
+
   _renderEffect(ctx, fx, t) {
     const e = easeOutCubic(t);
     const fadeOut = 1 - t;
+    const vw = this.width || 1280;
+    const vh = this.height || 720;
 
     if (fx.type === 'slamRing') {
       const r = 18 + e * fx.maxR;
@@ -582,6 +894,16 @@ class Vfx3dCanvasEngine {
       const alpha = t < 0.25 ? t / 0.25 : fadeOut / 0.75;
       this._drawTilted3dRing(ctx, fx.cx, fx.cy, 62 * shrink, 0.92, -t * 9, 0, '#a855f7', 3.0 * alpha, alpha * 0.9, [8, 5]);
       this._drawTilted3dRing(ctx, fx.cx, fx.cy, 42 * shrink, 0.74, t * 11, 0, '#38bdf8', 2.2 * alpha, alpha * 0.85);
+    } else if (fx.type === 'stageFlash') {
+      this._renderStageFlash(ctx, fx, t, vw, vh);
+    } else if (fx.type === 'ritualAltarStage') {
+      this._renderRitualAltarStage(ctx, fx, t, vw, vh);
+    } else if (fx.type === 'fusionVortexStage') {
+      this._renderFusionVortexStage(ctx, fx, t, vw, vh);
+    } else if (fx.type === 'synchroHighwayStage') {
+      this._renderSynchroHighwayStage(ctx, fx, t, vw, vh);
+    } else if (fx.type === 'xyzOverlayStage') {
+      this._renderXyzOverlayStage(ctx, fx, t, vw, vh);
     }
   }
 
@@ -589,44 +911,61 @@ class Vfx3dCanvasEngine {
 
   playSummonSlam3d(cx, cy, color = '#38bdf8') {
     if (prefersReducedMotion()) return;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
     this.effects.push({ type: 'slamRing', cx, cy, maxR: 74, color, age: 0, life: 0.68 });
     this.effects.push({ type: 'slamRing', cx, cy, maxR: 52, color: '#ffffff', age: -0.09, life: 0.54 });
     this._spawnBurst3d(cx, cy, 20, color, { speed: 190, size: 3.0, life: 0.62, shape: 'spark' });
     this._wake();
   }
 
-  playFusion3d(cx, cy, materialPoints = []) {
+  playFusion3d(cx, cy, materialPoints = [], opts = {}) {
     if (prefersReducedMotion()) return;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const isBoss = Boolean(opts?.isBoss);
+    const matCount = Array.isArray(materialPoints) ? materialPoints.length : 0;
     this._spawnMaterialTrails(materialPoints, cx, cy, '#e879f9');
-    this.effects.push({ type: 'fusionHelix', cx, cy, age: 0, life: 1.05 });
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 92, color: '#e879f9', age: -0.35, life: 0.68 });
-    this._spawnBurst3d(cx, cy, 32, '#e879f9', { speed: 240, size: 3.6, life: 0.88 });
-    this._spawnBurst3d(cx, cy, 18, '#ffffff', { speed: 190, size: 2.6, life: 0.72, shape: 'spark' });
+    this.effects.push({ type: 'fusionVortexStage', cx, cy, materialCount: matCount, isBoss, age: 0, life: 1.5 });
+    this.effects.push({ type: 'fusionHelix', cx, cy, age: -0.15, life: 1.05 });
+    this.effects.push({ type: 'stageFlash', cx, cy, color: '#e879f9', secondary: '#f43f5e', isBoss, age: -0.58, life: 0.34 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 108, color: '#e879f9', age: -0.62, life: 0.72 });
+    this._spawnBurst3d(cx, cy, 28, '#e879f9', { speed: 245, size: 3.6, life: 0.92 });
+    this._spawnBurst3d(cx, cy, 16, '#f43f5e', { speed: 195, size: 2.8, life: 0.78, shape: 'spark' });
     this._wake();
   }
 
-  playSynchro3d(cx, cy, materialPoints = []) {
+  playSynchro3d(cx, cy, materialPoints = [], opts = {}) {
     if (prefersReducedMotion()) return;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const isBoss = Boolean(opts?.isBoss);
+    const matCount = Array.isArray(materialPoints) ? materialPoints.length : 0;
     this._spawnMaterialTrails(materialPoints, cx, cy, '#4ade80');
-    this.effects.push({ type: 'synchroRings', cx, cy, age: 0, life: 1.05 });
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 92, color: '#4ade80', age: -0.32, life: 0.68 });
-    this._spawnBurst3d(cx, cy, 30, '#86efac', { speed: 250, size: 3.4, life: 0.86 });
-    this._spawnBurst3d(cx, cy, 18, '#ffffff', { speed: 210, size: 2.6, life: 0.74, shape: 'spark' });
+    this.effects.push({ type: 'synchroHighwayStage', cx, cy, levelOrRank: opts?.levelOrRank || 0, materialCount: matCount, isBoss, age: 0, life: 1.45 });
+    this.effects.push({ type: 'synchroRings', cx, cy, age: -0.12, life: 1.05 });
+    this.effects.push({ type: 'stageFlash', cx, cy, color: '#4ade80', secondary: '#86efac', isBoss, age: -0.56, life: 0.32 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 104, color: '#4ade80', age: -0.58, life: 0.7 });
+    this._spawnBurst3d(cx, cy, 26, '#86efac', { speed: 255, size: 3.4, life: 0.88 });
+    this._spawnBurst3d(cx, cy, 16, '#ffffff', { speed: 215, size: 2.6, life: 0.76, shape: 'spark' });
     this._wake();
   }
 
-  playXyz3d(cx, cy, materialPoints = []) {
+  playXyz3d(cx, cy, materialPoints = [], opts = {}) {
     if (prefersReducedMotion()) return;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const isBoss = Boolean(opts?.isBoss);
+    const matCount = Array.isArray(materialPoints) ? materialPoints.length : 0;
     this._spawnMaterialTrails(materialPoints, cx, cy, '#fbbf24');
-    this.effects.push({ type: 'xyzGalaxy', cx, cy, age: 0, life: 1.12 });
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 96, color: '#fbbf24', age: -0.4, life: 0.7 });
-    this._spawnBurst3d(cx, cy, 34, '#fbbf24', { speed: 260, size: 3.6, life: 0.92 });
-    this._spawnBurst3d(cx, cy, 18, '#a78bfa', { speed: 200, size: 3.0, life: 0.8 });
+    this.effects.push({ type: 'xyzOverlayStage', cx, cy, levelOrRank: opts?.levelOrRank || 0, materialCount: matCount, isBoss, age: 0, life: 1.55 });
+    this.effects.push({ type: 'xyzGalaxy', cx, cy, age: -0.14, life: 1.12 });
+    this.effects.push({ type: 'stageFlash', cx, cy, color: '#fbbf24', secondary: '#a855f7', isBoss, age: -0.62, life: 0.36 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 112, color: '#fbbf24', age: -0.64, life: 0.74 });
+    this._spawnBurst3d(cx, cy, 28, '#fbbf24', { speed: 265, size: 3.6, life: 0.94 });
+    this._spawnBurst3d(cx, cy, 16, '#a855f7', { speed: 205, size: 3.0, life: 0.82 });
     this._wake();
   }
 
   playLink3d(cx, cy, materialPoints = []) {
     if (prefersReducedMotion()) return;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
     this._spawnMaterialTrails(materialPoints, cx, cy, '#38bdf8');
     this.effects.push({ type: 'linkCircuit', cx, cy, age: 0, life: 0.96 });
     this.effects.push({ type: 'slamRing', cx, cy, maxR: 88, color: '#38bdf8', age: -0.26, life: 0.64 });
@@ -635,12 +974,18 @@ class Vfx3dCanvasEngine {
     this._wake();
   }
 
-  playRitual3d(cx, cy, materialPoints = []) {
+  playRitual3d(cx, cy, materialPoints = [], opts = {}) {
     if (prefersReducedMotion()) return;
-    this._spawnMaterialTrails(materialPoints, cx, cy, '#60a5fa');
-    this.effects.push({ type: 'ritualSigil', cx, cy, age: 0, life: 1.05 });
-    this.effects.push({ type: 'slamRing', cx, cy, maxR: 88, color: '#60a5fa', age: -0.3, life: 0.66 });
-    this._spawnBurst3d(cx, cy, 28, '#60a5fa', { speed: 210, size: 3.6, life: 0.86 });
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const isBoss = Boolean(opts?.isBoss);
+    const matCount = Array.isArray(materialPoints) ? materialPoints.length : 0;
+    this._spawnMaterialTrails(materialPoints, cx, cy, '#38bdf8');
+    this.effects.push({ type: 'ritualAltarStage', cx, cy, levelOrRank: opts?.levelOrRank || 0, materialCount: matCount, isBoss, age: 0, life: 1.45 });
+    this.effects.push({ type: 'ritualSigil', cx, cy, age: -0.1, life: 1.05 });
+    this.effects.push({ type: 'stageFlash', cx, cy, color: '#38bdf8', secondary: '#60a5fa', isBoss, age: -0.56, life: 0.34 });
+    this.effects.push({ type: 'slamRing', cx, cy, maxR: 102, color: '#60a5fa', age: -0.58, life: 0.7 });
+    this._spawnBurst3d(cx, cy, 26, '#60a5fa', { speed: 215, size: 3.5, life: 0.88 });
+    this._spawnBurst3d(cx, cy, 14, '#e0f2fe', { speed: 185, size: 2.6, life: 0.74, shape: 'spark' });
     this._wake();
   }
 

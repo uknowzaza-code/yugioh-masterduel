@@ -10,6 +10,7 @@ import { isBossMonster, resolveCardAnimationProfile } from '/src/constants/vfxCl
 import { getCardArtUrl, getCardFrameClass } from '/js/cardArt.js';
 import { vfx3d } from '/js/vfx3dCanvas.js';
 import { sfx } from '/js/audioEngine.js';
+import { SUMMON_CINEMATIC_SPECS, playSummonCinematic } from './summonCinematics.js';
 
 export { isBossMonster, resolveCardAnimationProfile };
 
@@ -555,46 +556,48 @@ function spawnMaterialOrbs(originRects, targetRect, color, _glow, delay = 0) {
   }, delay);
 }
 
-function spawnFusionSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
+function spawnCinematicSummonVfx(frame, rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
   const c = rectCenter(rect);
   if (!c) return;
+  const spec = SUMMON_CINEMATIC_SPECS[frame];
   const isBoss = isBossMonster(cardMeta);
   const pts = rectsToPoints(materialRects);
+  const levelOrRank = Number(cardMeta?.rank || cardMeta?.level || 0) || 0;
+  const cardName = cardMeta?.name || cardMeta?.nameEn || '';
+  const slamDelay = delay + (spec?.slamDelayMs ?? 620);
+  const cutInDelay = delay + Math.max(140, Math.round((spec?.burstMs ?? 600) * 0.62));
+
   scheduleVfxTimer(() => {
-    vfx3d.playFusion3d(c.x, c.y, pts);
-    sfx.playSummon('FUSION', rect, isBoss);
-    if (isBoss) triggerPlaymatMicroShake(false);
+    playSummonCinematic(frame, {
+      cx: c.x,
+      cy: c.y,
+      rect,
+      materialPoints: pts,
+      cardName,
+      levelOrRank,
+      isBoss,
+      vfx3d,
+      sfx
+    });
   }, delay);
-  animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'FUSION SUMMON', '#e879f9', delay + 80);
+
+  if (isBoss) {
+    scheduleVfxTimer(() => triggerPlaymatMicroShake(true), slamDelay);
+    spawnBossCutIn(cardMeta, spec?.label || `${frame} SUMMON`, spec?.accent || '#f5c542', cutInDelay);
+  }
+  animateCardSlam(cardEl, slamDelay, frameBudget, isBoss);
+}
+
+function spawnFusionSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
+  spawnCinematicSummonVfx('FUSION', rect, cardEl, materialRects, delay, frameBudget, cardMeta);
 }
 
 function spawnSynchroSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
-  const c = rectCenter(rect);
-  if (!c) return;
-  const isBoss = isBossMonster(cardMeta);
-  const pts = rectsToPoints(materialRects);
-  scheduleVfxTimer(() => {
-    vfx3d.playSynchro3d(c.x, c.y, pts);
-    sfx.playSummon('SYNCHRO', rect, isBoss);
-    if (isBoss) triggerPlaymatMicroShake(false);
-  }, delay);
-  animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'SYNCHRO SUMMON', '#4ade80', delay + 80);
+  spawnCinematicSummonVfx('SYNCHRO', rect, cardEl, materialRects, delay, frameBudget, cardMeta);
 }
 
 function spawnXyzSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
-  const c = rectCenter(rect);
-  if (!c) return;
-  const isBoss = isBossMonster(cardMeta);
-  const pts = rectsToPoints(materialRects);
-  scheduleVfxTimer(() => {
-    vfx3d.playXyz3d(c.x, c.y, pts);
-    sfx.playSummon('XYZ', rect, isBoss);
-    if (isBoss) triggerPlaymatMicroShake(false);
-  }, delay);
-  animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'XYZ SUMMON', '#fbbf24', delay + 80);
+  spawnCinematicSummonVfx('XYZ', rect, cardEl, materialRects, delay, frameBudget, cardMeta);
 }
 
 function spawnLinkSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
@@ -612,17 +615,7 @@ function spawnLinkSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget 
 }
 
 function spawnRitualSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
-  const c = rectCenter(rect);
-  if (!c) return;
-  const isBoss = isBossMonster(cardMeta);
-  const pts = rectsToPoints(materialRects);
-  scheduleVfxTimer(() => {
-    vfx3d.playRitual3d(c.x, c.y, pts);
-    sfx.playSummon('RITUAL', rect, isBoss);
-    if (isBoss) triggerPlaymatMicroShake(false);
-  }, delay);
-  animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'RITUAL SUMMON', '#60a5fa', delay + 80);
+  spawnCinematicSummonVfx('RITUAL', rect, cardEl, materialRects, delay, frameBudget, cardMeta);
 }
 
 function spawnPendulumBeamVfx(targetRect, controller, myIdx, delay = 0) {

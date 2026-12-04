@@ -26,6 +26,43 @@ export const BOARD_CAMERA_PRESETS = Object.freeze({
   mobilePortrait: Object.freeze({ defaultRx: 10, defaultScale: 0.98 })
 });
 
+export const DEFAULT_AUTO_RETURN_MS = 3500;
+
+/**
+ * Normalize an auto-return idle delay in milliseconds.
+ * `0` disables auto-return; finite positive numbers round to a positive integer;
+ * invalid or negative values fall back to DEFAULT_AUTO_RETURN_MS.
+ * @param {number} ms
+ * @returns {number}
+ */
+export function normalizeAutoReturnMs(ms) {
+  if (ms === 0) return 0;
+  if (typeof ms === 'number' && Number.isFinite(ms) && ms > 0) {
+    return Math.max(1, Math.round(ms));
+  }
+  return DEFAULT_AUTO_RETURN_MS;
+}
+
+/**
+ * Determine whether the idle auto-return timer should be scheduled for the current camera state.
+ * @param {ReturnType<typeof createBoardCameraState>} state
+ * @param {{ isDragging?: boolean, eligible?: boolean, delayMs?: number }} [options]
+ * @returns {boolean}
+ */
+export function shouldScheduleAutoReturn(state, options = {}) {
+  const {
+    isDragging = false,
+    eligible = true,
+    delayMs = DEFAULT_AUTO_RETURN_MS
+  } = options || {};
+  return (
+    normalizeAutoReturnMs(delayMs) > 0 &&
+    Boolean(eligible) &&
+    !isDragging &&
+    isCameraModified(state)
+  );
+}
+
 /**
  * Clamp a numeric value safely into [min, max].
  * Non-finite NaN values fall back to 0 clamped into [min, max].

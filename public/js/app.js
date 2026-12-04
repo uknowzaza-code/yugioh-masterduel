@@ -86,6 +86,7 @@ import {
 } from '/js/effectChoiceModal.js';
 import { mountLingeringHud } from '/js/lingeringHud.js';
 import { sfx } from '/js/audioEngine.js';
+import { getCutoutArtDataUrl } from './cardCutout.js';
 
 const DUEL_3D_VIEW_KEY = 'ygo_md_3d_view';
 
@@ -2761,14 +2762,14 @@ function renderDuelScreen(renderOpts = {}) {
       el.style.setProperty('--pile-z', nextZ);
     }
   };
-  syncPileDepth3D('.self-deck-pile', me.deck.length, 6, 18, 0.25, 2);
-  syncPileDepth3D('.opp-deck-pile', opp.deck.length, 6, 18, 0.25, 2);
-  syncPileDepth3D('#btn-self-extra', me.extra.length, 6, 15, 0.6, 2);
-  syncPileDepth3D('.opp-extra-pile', opp.extra.length, 6, 15, 0.6, 2);
-  syncPileDepth3D('#btn-self-gy', me.gy.length, 5, 13, 0.4, 4);
-  syncPileDepth3D('#btn-opp-gy-mat', opp.gy.length, 5, 13, 0.4, 4);
-  syncPileDepth3D('#btn-self-banished', me.banished.length, 5, 13, 0.4, 4);
-  syncPileDepth3D('#btn-opp-banished-mat', opp.banished.length, 5, 13, 0.4, 4);
+  syncPileDepth3D('.self-deck-pile', me.deck.length, 6, 26, 0.5, 2);
+  syncPileDepth3D('.opp-deck-pile', opp.deck.length, 6, 26, 0.5, 2);
+  syncPileDepth3D('#btn-self-extra', me.extra.length, 6, 20, 0.95, 2);
+  syncPileDepth3D('.opp-extra-pile', opp.extra.length, 6, 20, 0.95, 2);
+  syncPileDepth3D('#btn-self-gy', me.gy.length, 5, 18, 0.65, 2);
+  syncPileDepth3D('#btn-opp-gy-mat', opp.gy.length, 5, 18, 0.65, 2);
+  syncPileDepth3D('#btn-self-banished', me.banished.length, 5, 18, 0.65, 2);
+  syncPileDepth3D('#btn-opp-banished-mat', opp.banished.length, 5, 18, 0.65, 2);
 
   // Opponent Hand Backs (cap visible card backs to 6 + explicit count badge for large hands like 20 cards)
   const oppHandBar = document.getElementById('opp-hand-bar');
@@ -3469,12 +3470,17 @@ function createCardElement(card, options = {}) {
       : `ATK ${card.currentAtk ?? card.atk ?? 0}`)
     : cardKind;
   const standupModClass = cardKind === 'MONSTER' ? (isStandupDef ? defModClass : atkModClass) : '';
+  const rawArtUrl = getCardArtUrl(card);
   const shouldRenderStandup = cardKind === 'MONSTER' && (card.zone === 'MMZ' || card.zone === 'EMZ') && !isFaceDown && !isSetOwn;
   const standupPanelHtml = shouldRenderStandup
     ? `<div class="card-3d-standup-panel" style="--standup-accent:${standupAccent}" aria-hidden="true">
         <div class="card-3d-standup-holo">
-          <img class="card-3d-standup-art" src="${getCardArtUrl(card)}" alt="" draggable="false" loading="lazy" decoding="async" />
-          <div class="card-3d-standup-plate${standupModClass}">${escapeHtml(standupStatText)}</div>
+          <span class="card-3d-standup-base"></span>
+          <img class="card-3d-standup-art is-cutout-loading" src="${rawArtUrl}" alt="" draggable="false" loading="lazy" decoding="async" />
+          <div class="card-3d-standup-badge-row">
+            <span class="card-3d-standup-stars${card.frame === 'XYZ' ? ' is-xyz' : card.frame === 'LINK' ? ' is-link' : ''}">${escapeHtml(rankOrLv)}</span>
+            <span class="card-3d-standup-plate${standupModClass}">${escapeHtml(standupStatText)}</span>
+          </div>
         </div>
       </div>`
     : '';
@@ -3485,7 +3491,7 @@ function createCardElement(card, options = {}) {
       <span class="card-attr-orb" style="background:${attrMeta.bg};color:${attrMeta.color}" title="${escapeHtml(appState.lang === 'en' ? attrMeta.nameEn : attrMeta.nameTh)}">${escapeHtml(attrMeta.badge)}</span>
     </div>
     <div class="card-mini-art-frame">
-      <img class="card-mini-art" src="${getCardArtUrl(card)}" alt="${escapeHtml(cardName)}" draggable="false" loading="eager" decoding="async" />
+      <img class="card-mini-art" src="${rawArtUrl}" alt="${escapeHtml(cardName)}" draggable="false" loading="eager" decoding="async" />
       ${isSetOwn ? `<span class="set-card-back-indicator" title="${appState.lang === 'en' ? 'Set (Face-down)' : 'คว่ำ (Set)'}" aria-label="Face-down set card"></span>` : ''}
       ${cardKind === 'MONSTER' ? `<span class="card-lv-tag ${card.frame === 'XYZ' ? 'lv-xyz' : ''}">${escapeHtml(rankOrLv)}</span>` : ''}
     </div>
@@ -3504,13 +3510,29 @@ function createCardElement(card, options = {}) {
     img.addEventListener('error', () => {
       const fallback = generateProceduralCardSvg(card);
       img.src = fallback;
-      if (standupImg) standupImg.src = fallback;
+      if (standupImg) {
+        standupImg.src = fallback;
+        standupImg.classList.remove('is-cutout-loading');
+      }
     }, { once: true });
   }
   if (standupImg) {
     standupImg.addEventListener('error', () => {
       standupImg.src = generateProceduralCardSvg(card);
+      standupImg.classList.remove('is-cutout-loading');
     }, { once: true });
+    getCutoutArtDataUrl(card, rawArtUrl).then((cutoutUrl) => {
+      if (!standupImg.isConnected || !cutoutUrl) return;
+      if (standupImg.src !== cutoutUrl) {
+        standupImg.src = cutoutUrl;
+      }
+      standupImg.classList.remove('is-cutout-loading');
+      standupImg.classList.add('is-cutout-ready');
+    }).catch(() => {
+      if (standupImg.isConnected) {
+        standupImg.classList.remove('is-cutout-loading');
+      }
+    });
   }
 
   el.addEventListener('mouseenter', () => inspectCard(card));

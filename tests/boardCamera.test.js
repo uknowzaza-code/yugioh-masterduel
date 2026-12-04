@@ -180,3 +180,77 @@ test('CSS, HTML, and app.js satisfy board camera tokenization, cascade, and inva
   assert.ok(boardCameraJs.includes("document.addEventListener('pointerdown', handleCapturePointerDown, true)"));
   assert.ok(boardCameraJs.includes("battlefieldEl.addEventListener('dblclick', handleDblClick)"));
 });
+
+test('boardCameraState auto-return exports DEFAULT_AUTO_RETURN_MS, normalizeAutoReturnMs, and shouldScheduleAutoReturn', async () => {
+  const {
+    DEFAULT_AUTO_RETURN_MS,
+    normalizeAutoReturnMs,
+    shouldScheduleAutoReturn
+  } = await import('../public/js/boardCameraState.js');
+
+  assert.equal(DEFAULT_AUTO_RETURN_MS, 3500);
+  assert.equal(typeof normalizeAutoReturnMs, 'function');
+  assert.equal(typeof shouldScheduleAutoReturn, 'function');
+
+  // normalizeAutoReturnMs handles valid positive numbers, 0 (disabled), and negative/NaN fallbacks
+  assert.equal(normalizeAutoReturnMs(5000), 5000);
+  assert.equal(normalizeAutoReturnMs(1500), 1500);
+  assert.equal(normalizeAutoReturnMs(0), 0);
+  assert.equal(normalizeAutoReturnMs(-250), DEFAULT_AUTO_RETURN_MS);
+  assert.equal(normalizeAutoReturnMs(NaN), DEFAULT_AUTO_RETURN_MS);
+  assert.equal(normalizeAutoReturnMs('invalid'), DEFAULT_AUTO_RETURN_MS);
+  assert.equal(normalizeAutoReturnMs(undefined), DEFAULT_AUTO_RETURN_MS);
+
+  // shouldScheduleAutoReturn checks modified, idle, eligible, and delayMs > 0
+  const base = createBoardCameraState(BOARD_CAMERA_PRESETS.desktop);
+  const modified = applyTiltDelta(base, 40, -40);
+
+  assert.equal(
+    shouldScheduleAutoReturn(base, { isDragging: false, eligible: true, delayMs: DEFAULT_AUTO_RETURN_MS }),
+    false,
+    'unmodified camera must not schedule auto-return'
+  );
+  assert.equal(
+    shouldScheduleAutoReturn(modified, { isDragging: true, eligible: true, delayMs: DEFAULT_AUTO_RETURN_MS }),
+    false,
+    'dragging camera must not schedule auto-return'
+  );
+  assert.equal(
+    shouldScheduleAutoReturn(modified, { isDragging: false, eligible: false, delayMs: DEFAULT_AUTO_RETURN_MS }),
+    false,
+    'ineligible viewport must not schedule auto-return'
+  );
+  assert.equal(
+    shouldScheduleAutoReturn(modified, { isDragging: false, eligible: true, delayMs: 0 }),
+    false,
+    'delayMs === 0 disables auto-return'
+  );
+  assert.equal(
+    shouldScheduleAutoReturn(modified, { isDragging: false, eligible: true, delayMs: DEFAULT_AUTO_RETURN_MS }),
+    true,
+    'modified + idle + eligible + delayMs > 0 must schedule auto-return'
+  );
+});
+
+test('boardCamera.js exports cancelBoardCameraAutoReturn, wires autoReturnMs / scheduleAutoReturn / cancelAutoReturn, and clears timer in resetBoardCamera and destroy', () => {
+  const boardCameraJs = fs.readFileSync('public/js/boardCamera.js', 'utf8');
+  assert.match(
+    boardCameraJs,
+    /export\s+(?:async\s+)?function\s+cancelBoardCameraAutoReturn\b/,
+    'boardCamera.js must export cancelBoardCameraAutoReturn'
+  );
+  assert.ok(boardCameraJs.includes('autoReturnMs'), 'initBoardCamera must accept autoReturnMs');
+  assert.ok(boardCameraJs.includes('scheduleAutoReturn'), 'boardCamera.js must wire scheduleAutoReturn');
+  assert.ok(boardCameraJs.includes('cancelAutoReturn'), 'boardCamera.js must wire cancelAutoReturn');
+
+  const resetStart = boardCameraJs.indexOf('export function resetBoardCamera');
+  const initStart = boardCameraJs.indexOf('export function initBoardCamera');
+  assert.ok(resetStart >= 0 && initStart > resetStart);
+  const resetBody = boardCameraJs.slice(resetStart, initStart);
+  assert.ok(resetBody.includes('cancelAutoReturn('), 'resetBoardCamera() must clear idle auto-return timer');
+
+  const destroyStart = boardCameraJs.indexOf('const destroy =');
+  assert.ok(destroyStart >= 0);
+  const destroyBody = boardCameraJs.slice(destroyStart);
+  assert.ok(destroyBody.includes('cancelAutoReturn('), 'destroy() must clear idle auto-return timer');
+});

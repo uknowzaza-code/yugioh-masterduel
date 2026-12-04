@@ -61,6 +61,23 @@ export function generateProceduralCardSvg(card) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+const CARD_ART_PASSCODE_RE = /^\d{4,10}$/;
+
+/**
+ * คืนค่า Same-Origin Proxy URL สำหรับดึงภาพการ์ดจริงแบบไม่ติด CORS Taint
+ * คืนค่า null หากไม่มีรหัส Passcode ที่ถูกต้องตามรูปแบบตัวเลข 4-10 หลัก
+ */
+export function getSameOriginCardArtUrl(card) {
+  if (!card || card.passcode === undefined || card.passcode === null) {
+    return null;
+  }
+  const passcode = String(card.passcode).trim();
+  if (!CARD_ART_PASSCODE_RE.test(passcode)) {
+    return null;
+  }
+  return `/api/card-art/${passcode}`;
+}
+
 /**
  * คืนค่า URL ภาพการ์ดจริง (YGOPRODeck cropped art) หรือ Procedural SVG
  */
