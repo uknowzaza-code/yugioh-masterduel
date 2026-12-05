@@ -722,6 +722,26 @@ textarea:focus {
   white-space: nowrap;
 }
 
+.meta-sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: #7dd3fc;
+  opacity: 0.92;
+}
+
+.meta-sync-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+  flex-shrink: 0;
+}
+
 .deck-empty-notice {
   grid-column: 1 / -1;
   padding: 20px 14px;

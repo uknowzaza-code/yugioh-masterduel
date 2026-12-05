@@ -8,6 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "validate-cards": "node scripts/validate-cards.js",
+    "sync-meta": "node scripts/sync-mdm-meta.mjs",
     "test": "node tests/engine.test.js"
   },
   "dependencies": {

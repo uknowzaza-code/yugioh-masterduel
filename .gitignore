@@ -1,6 +1,7 @@
 node_modules/
 data/ygopro/cdb/
 data/ygopro/scripts/
+data/meta/
 tools/yugioh_cardlist_scraper/
 *.log
 .DS_Store

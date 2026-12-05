@@ -156,7 +156,11 @@ export const I18N_STRINGS = {
     lethalWarningTitle: 'การโจมตีนี้สามารถปิดเกมได้ (ลด LP คู่แข่งเหลือ 0)',
     lethalDangerTitle: 'คำเตือน: คู่แข่งมีมอนสเตอร์ที่สามารถโจมตีปิดเกมได้',
     lethalFinisherBanner: 'ปิดฉากการดูเอล!',
-    lethalStrikeBanner: 'การโจมตีปิดเกม!'
+    lethalStrikeBanner: 'การโจมตีปิดเกม!',
+    metaDecksUpdated: '🔄 อัปเดตเด็ค Master Duel Meta ประจำสัปดาห์แล้ว',
+    metaSyncWeeklyPrefix: 'อัปเดตอัตโนมัติทุกสัปดาห์จาก Master Duel Meta',
+    metaSyncUpdatedLabel: 'อัปเดตล่าสุด',
+    metaSyncNextLabel: 'รอบถัดไป'
   },
   en: {
     subtitle: '50 Master Duel Meta Decks • Authentic Chain System • Cross-Device Multiplayer',
@@ -311,7 +315,11 @@ export const I18N_STRINGS = {
     lethalWarningTitle: 'Lethal attack! Reduces opponent LP to 0',
     lethalDangerTitle: 'Warning: Opponent has a lethal attack on board',
     lethalFinisherBanner: 'FINISHING BLOW!',
-    lethalStrikeBanner: 'LETHAL STRIKE!'
+    lethalStrikeBanner: 'LETHAL STRIKE!',
+    metaDecksUpdated: '🔄 Weekly Master Duel Meta decks updated',
+    metaSyncWeeklyPrefix: 'Auto-updates weekly from Master Duel Meta',
+    metaSyncUpdatedLabel: 'Updated',
+    metaSyncNextLabel: 'Next'
   }
 };
 

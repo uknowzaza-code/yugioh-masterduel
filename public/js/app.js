@@ -18,7 +18,8 @@ import {
   getAllCards,
   registerCustomCards,
   registerRuntimeCards,
-  registerCustomDecks
+  registerCustomDecks,
+  applyMetaDecks
 } from '/src/cards/index.js';
 import { validateCardSchema } from '/src/cards/schema.js';
 import { buildYdkeUrl } from '/src/cards/ydke.js';
@@ -701,6 +702,7 @@ function renderDeckSelector() {
     container.scrollTop = prevScrollTop;
   }
 
+  renderMetaSyncStatus();
   renderSelectedDeckSummary();
 }
 
@@ -867,13 +869,90 @@ function openDeckListModal(deck) {
 }
 
 // ==================== NETWORK & MULTIPLAYER SETUP ====================
+const META_DECKS_SEEN_KEY = 'ygo_mdm_meta_synced_at';
+let latestMetaSyncStatus = null;
+
+function formatMetaSyncDate(iso, lang) {
+  if (!iso) return '';
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return String(iso).slice(0, 10);
+  try {
+    return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-US', { dateStyle: 'medium' }).format(new Date(ms));
+  } catch {
+    return String(iso).slice(0, 10);
+  }
+}
+
+function renderMetaSyncStatus() {
+  const el = document.getElementById('meta-sync-status');
+  if (!el) return;
+  if (!latestMetaSyncStatus?.syncedAt) {
+    el.classList.add('hidden');
+    return;
+  }
+  const lang = appState.lang;
+  const parts = [
+    t(lang, 'metaSyncWeeklyPrefix'),
+    `${t(lang, 'metaSyncUpdatedLabel')}: ${formatMetaSyncDate(latestMetaSyncStatus.syncedAt, lang)}`
+  ];
+  if (latestMetaSyncStatus.nextSyncAt) {
+    parts.push(`${t(lang, 'metaSyncNextLabel')}: ${formatMetaSyncDate(latestMetaSyncStatus.nextSyncAt, lang)}`);
+  }
+  el.textContent = parts.join(' • ');
+  el.classList.remove('hidden');
+}
+
+/**
+ * Swap in the server's weekly auto-synced Master Duel Meta deck list (falls back to bundled decks).
+ * @param {{ syncedAt?: string|null, nextSyncAt?: string|null, syncing?: boolean, decks?: object[], cards?: object[] }} payload
+ */
+function applyServerMetaDecks(payload) {
+  if (payload && typeof payload === 'object') {
+    latestMetaSyncStatus = {
+      syncedAt: payload.syncedAt || null,
+      nextSyncAt: payload.nextSyncAt || null,
+      syncing: Boolean(payload.syncing)
+    };
+  }
+  const decks = Array.isArray(payload?.decks) ? payload.decks : [];
+  if (decks.length === 0) {
+    renderMetaSyncStatus();
+    return;
+  }
+  if (Array.isArray(payload.cards) && payload.cards.length > 0) {
+    registerRuntimeCards(payload.cards);
+  }
+  applyMetaDecks(decks);
+  if (!getAllDecks().some((d) => d.id === appState.selectedDeckId)) {
+    appState.selectedDeckId = PRESET_DECKS[0]?.id || appState.selectedDeckId;
+  }
+  renderDeckSelector();
+  populateAiDeckDropdown();
+  renderMetaSyncStatus();
+
+  const syncedAt = String(payload.syncedAt || '');
+  try {
+    const seen = localStorage.getItem(META_DECKS_SEEN_KEY);
+    if (syncedAt && seen && seen !== syncedAt) {
+      showToast(`${t(appState.lang, 'metaDecksUpdated')} (${decks.length})`);
+    }
+    if (syncedAt) localStorage.setItem(META_DECKS_SEEN_KEY, syncedAt);
+  } catch {
+    // localStorage unavailable (private mode) — the toast is optional.
+  }
+}
+
 async function fetchNetworkAndCustomCards() {
   try {
-    const [netRes, customRes, customDecksRes] = await Promise.all([
+    const [netRes, customRes, customDecksRes, metaDecksRes] = await Promise.all([
       fetch('/api/network-info'),
       fetch('/api/custom-cards'),
-      fetch('/api/custom-decks')
+      fetch('/api/custom-decks'),
+      fetch('/api/meta-decks').catch(() => null)
     ]);
+    if (metaDecksRes?.ok) {
+      applyServerMetaDecks(await metaDecksRes.json());
+    }
     if (customRes.ok) {
       const { customCards } = await customRes.json();
       if (Array.isArray(customCards) && customCards.length > 0) {

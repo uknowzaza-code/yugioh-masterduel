@@ -31,6 +31,7 @@ import {
 } from './src/cards/index.js';
 import { validateCardSchema } from './src/cards/schema.js';
 import { parseYdkeUrl } from './src/cards/ydke.js';
+import { startMdmMetaScheduler, getMdmMetaStatus, getActiveMdmSnapshot } from './src/meta/mdmMetaScheduler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -38,6 +39,8 @@ const CUSTOM_CARDS_FILE = path.join(__dirname, 'src', 'cards', 'custom_cards.jso
 const CUSTOM_DECKS_FILE = path.join(__dirname, 'src', 'cards', 'custom_decks.json');
 const staticGzipCache = new Map();
 const cardArtProxyCache = new Map();
+/** @type {{ key: string, body: Buffer, gzip: Buffer } | null} */
+let metaDecksResponseCache = null;
 const cardArtInFlight = new Map();
 const MAX_CARD_ART_CACHE_ENTRIES = 256;
 const MAX_CARD_ART_BYTES = 2 * 1024 * 1024;
@@ -168,6 +171,7 @@ function savePersistedCustomDecks(decks, cards) {
 
 loadPersistedCustomCards();
 loadPersistedCustomDecks();
+startMdmMetaScheduler();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -628,6 +632,30 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ ok: false, errors: [err.message] }));
     }
+    return;
+  }
+
+  // API: Weekly auto-synced Master Duel Meta decks (+ the card metas they reference)
+  if (pathname === '/api/meta-decks' && req.method === 'GET') {
+    const status = getMdmMetaStatus();
+    const cacheKey = JSON.stringify(status);
+    if (metaDecksResponseCache?.key !== cacheKey) {
+      const snapshot = getActiveMdmSnapshot();
+      const body = Buffer.from(JSON.stringify({
+        ...status,
+        decks: snapshot?.decks || [],
+        cards: snapshot?.cards || []
+      }), 'utf8');
+      metaDecksResponseCache = { key: cacheKey, body, gzip: zlib.gzipSync(body) };
+    }
+    const acceptsGzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      Vary: 'Accept-Encoding',
+      ...(acceptsGzip ? { 'Content-Encoding': 'gzip' } : {})
+    });
+    res.end(acceptsGzip ? metaDecksResponseCache.gzip : metaDecksResponseCache.body);
     return;
   }
 

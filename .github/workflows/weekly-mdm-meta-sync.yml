@@ -1,0 +1,54 @@
+name: Weekly Master Duel Meta deck sync
+
+# Every Saturday 02:00 UTC (09:00 UTC+7) — weekly cadence started Saturday 2026-12-05.
+# The running server also self-syncs on the same weekly grid; this job commits the refreshed
+# snapshot so fresh deploys (and Render redeploys triggered by the push) start up-to-date.
+on:
+  schedule:
+    - cron: '0 2 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mdm-meta-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Fetch ProjectIgnis card database
+        run: |
+          mkdir -p data/ygopro
+          git clone --depth 1 https://github.com/ProjectIgnis/BabelCDB.git data/ygopro/cdb
+
+      - name: Sync decks from masterduelmeta.com
+        run: node scripts/sync-mdm-meta.mjs
+
+      - name: Verify snapshot
+        run: node --test tests/mdmMetaSync.test.js
+
+      - name: Commit refreshed snapshot
+        run: |
+          if git diff --quiet -- src/cards/mdm_meta_snapshot.json; then
+            echo "Snapshot unchanged."
+            exit 0
+          fi
+          git config user.name "mdm-meta-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/cards/mdm_meta_snapshot.json
+          git commit -m "chore(meta): weekly Master Duel Meta deck sync ($(date -u +%Y-%m-%d))"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

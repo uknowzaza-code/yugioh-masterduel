@@ -131,6 +131,23 @@ export const PRESET_DECKS = [
   ...MDM_TOP50_DECKS
 ];
 
+/**
+ * Replace the preset (MDM meta) deck list in place with a weekly auto-synced Master Duel Meta snapshot.
+ * Mutates `PRESET_DECKS` so every importer (server + browser) sees the new list immediately.
+ * Falls back to the bundled MDM Top 50 when `decks` is empty or invalid.
+ * Register the snapshot's cards (`registerRuntimeCards`) BEFORE calling this.
+ * @param {Array<Object>} decks
+ * @returns {number} number of preset decks now active
+ */
+export function applyMetaDecks(decks = []) {
+  const valid = Array.isArray(decks)
+    ? decks.filter((d) => d && typeof d.id === 'string' && Array.isArray(d.mainDeckRecipe) && d.mainDeckRecipe.length > 0)
+    : [];
+  PRESET_DECKS.length = 0;
+  PRESET_DECKS.push(...(valid.length > 0 ? valid : MDM_TOP50_DECKS));
+  return PRESET_DECKS.length;
+}
+
 export const CUSTOM_DECKS = [];
 
 /**
