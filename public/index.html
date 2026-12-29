@@ -53,6 +53,7 @@
           </svg>
         </div>
         <button type="button" class="lor-rail-btn active" data-lor-drawer="home" id="btn-lor-home">Play</button>
+        <button type="button" class="lor-rail-btn" id="btn-lor-gates">Gates</button>
         <button type="button" class="lor-rail-btn" data-lor-drawer="decks" id="btn-lor-decks">Decks</button>
         <button type="button" class="lor-rail-btn" data-lor-drawer="multiplayer" id="btn-lor-mp">Rooms</button>
         <button type="button" class="lor-rail-btn" data-lor-drawer="arena" id="btn-lor-arena">Arena</button>
@@ -66,7 +67,7 @@
       <!-- Full-Bleed Center Hero Sanctuary Showcase (No HTML Form Clutter) -->
       <div class="lor-hero-canvas">
         <div class="lor-hero-emblem-block">
-          <div class="lor-hero-kicker">ANCIENT DUEL SANCTUARY</div>
+          <div class="lor-hero-kicker" id="lor-hero-title-badge">ANCIENT DUEL SANCTUARY</div>
           <h1 class="lor-hero-title">YU-GI-OH! <span>MASTER DUEL</span></h1>
         </div>
 
@@ -86,6 +87,7 @@
           <div class="lor-play-cluster">
             <button type="button" class="lor-play-medallion" id="btn-lor-play-now">ENTER DUEL</button>
             <div class="lor-sub-actions">
+              <button type="button" class="lor-sub-plate" id="btn-lor-open-gates">Solo Gates</button>
               <button type="button" class="lor-sub-plate" data-lor-drawer="multiplayer">Duel Room</button>
               <button type="button" class="lor-sub-plate" data-lor-drawer="arena">Playmat</button>
             </div>
@@ -860,6 +862,11 @@
         </div>
         <div class="de-topbar-actions">
           <span id="deck-editor-status" class="deck-editor-status" aria-live="polite"></span>
+          <span id="de-banlist-summary" class="de-banlist-pill is-legal">MD Legal</span>
+          <button type="button" class="btn-mini de-banlist-toggle" id="de-btn-banlist-mode" title="Toggle Strict Master Duel Banlist vs Unlimited">Banlist: Unlimited</button>
+          <button type="button" class="btn-secondary btn-sm" id="de-btn-sample-hand" title="Draw a 5-card sample opening hand">Test Hand</button>
+          <button type="button" class="btn-mini" id="de-btn-export-ydk" title="Copy YDK including Main, Extra, and Side">Export YDK</button>
+          <button type="button" class="btn-mini" id="de-btn-export-ydke" title="Copy YDKE link including Main, Extra, and Side">Export YDKE</button>
           <button type="button" class="btn-secondary btn-sm" id="de-btn-sort">Sort</button>
           <button type="button" class="btn-secondary btn-sm" id="de-btn-clear">Clear</button>
           <button type="button" class="btn-gold btn-sm" id="de-btn-save">Save Deck</button>
@@ -871,8 +878,21 @@
         <!-- Left: Card Inspector -->
         <aside class="de-col de-inspector-col" id="deck-editor-inspector" aria-label="Card Inspector"></aside>
 
-        <!-- Center: Main Deck & Extra Deck -->
+        <!-- Center: Sample Hand Tester + Main Deck + Extra Deck + Side Deck -->
         <section class="de-col de-deck-col" aria-label="Your Deck">
+          <div id="de-sample-hand-panel" class="de-sample-hand-panel hidden" aria-label="Sample Hand Tester">
+            <div class="de-sample-hand-bar">
+              <strong class="de-sample-title">SAMPLE OPENING HAND</strong>
+              <span id="de-sample-hand-stats" class="de-sample-stats"></span>
+              <div class="de-sample-actions">
+                <button type="button" class="btn-mini" id="de-btn-draw-6th">+ Draw 6th</button>
+                <button type="button" class="btn-gold btn-sm" id="de-btn-redraw-hand">Re-Draw</button>
+                <button type="button" class="btn-mini" id="de-btn-close-hand">Hide</button>
+              </div>
+            </div>
+            <div id="de-sample-hand-cards" class="de-sample-hand-cards"></div>
+          </div>
+
           <div class="de-section-bar">
             <span id="de-main-count" class="de-section-count">Main Deck: 0 / 60</span>
             <span class="de-section-hint">Click + / - or right-click to remove</span>
@@ -884,6 +904,12 @@
             <span class="de-section-hint">Fusion / Synchro / Xyz / Link</span>
           </div>
           <div id="de-extra-grid" class="de-deck-grid de-extra-grid"></div>
+
+          <div class="de-section-bar de-extra-bar">
+            <span id="de-side-count" class="de-section-count">Side Deck: 0 / 15</span>
+            <span class="de-section-hint">Preserved on Export YDK / YDKE</span>
+          </div>
+          <div id="de-side-grid" class="de-deck-grid de-side-grid"></div>
         </section>
 
         <!-- Right: Full 13,000+ Card Catalog Search -->
@@ -896,12 +922,37 @@
               <button type="button" class="de-filter-btn" data-de-kind="SPELL" data-de-frame="ALL">Spell</button>
               <button type="button" class="de-filter-btn" data-de-kind="TRAP" data-de-frame="ALL">Trap</button>
               <button type="button" class="de-filter-btn" data-de-kind="MONSTER" data-de-frame="EXTRA">Extra</button>
+              <button type="button" class="de-filter-btn de-target-btn" id="de-btn-add-target">Add to: Main/Extra</button>
               <span id="de-catalog-count" class="de-catalog-count">0 cards</span>
             </div>
           </div>
           <div id="de-catalog-grid" class="de-catalog-grid"></div>
         </section>
       </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== MODAL 7: SANCTUARY SOLO GATE LADDER ==================== -->
+  <dialog id="dialog-solo-gates" closedby="any" aria-labelledby="solo-gates-heading" class="md-dialog solo-gates-dialog">
+    <div class="sg-shell">
+      <header class="sg-header">
+        <div>
+          <div class="sg-kicker">SANCTUARY PROGRESSION</div>
+          <h2 id="solo-gates-heading" class="sg-title">Solo Duel Gate Ladder</h2>
+        </div>
+        <div class="sg-header-stats">
+          <span id="sg-record-pill" class="sg-stat-pill">Record: 0W - 0L</span>
+          <span id="sg-streak-pill" class="sg-stat-pill">Streak: 0</span>
+          <button type="button" class="btn-mini" data-close-dialog="dialog-solo-gates">Close</button>
+        </div>
+      </header>
+
+      <div class="sg-titles-bar">
+        <span class="sg-titles-label">Equipped Title:</span>
+        <div id="sg-titles-list" class="sg-titles-list"></div>
+      </div>
+
+      <div id="sg-gates-grid" class="sg-gates-grid"></div>
     </div>
   </dialog>
 

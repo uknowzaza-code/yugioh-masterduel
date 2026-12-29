@@ -24,6 +24,14 @@ import {
 import { validateCardSchema } from '/src/cards/schema.js';
 import { buildYdkeUrl } from '/src/cards/ydke.js';
 import { createDeckEditorController } from './deckEditor.js';
+import {
+  loadGateProgress,
+  resolveSoloGates,
+  equipDuelistTitle,
+  recordSoloDuelOutcome,
+  isPlaymatUnlockedByGate,
+  getGateRequirementForPlaymat
+} from './soloGates.js';
 import { DuelEngine } from '/src/engine/DuelEngine.js';
 import { EffectResolver } from '/src/engine/EffectResolver.js';
 import { SummonManager } from '/src/engine/SummonManager.js';
@@ -198,7 +206,9 @@ const appState = {
   lingeringHud: null,
   pendingResultDialogTimer: null,
   pendingResultDuelId: null,
-  pendingAttackAttackerId: null
+  pendingAttackAttackerId: null,
+  activeSoloGateId: null,
+  lastRecordedResultDuelId: null
 };
 
 function cancelPendingResultDialog() {
@@ -458,8 +468,12 @@ function setupDialogs() {
   });
   document.getElementById('btn-lor-change-deck')?.addEventListener('click', () => setLorDrawer('decks'));
   document.getElementById('btn-lor-play-now')?.addEventListener('click', () => {
+    appState.activeSoloGateId = null;
     document.getElementById('btn-start-solo')?.click();
   });
+  document.getElementById('btn-lor-gates')?.addEventListener('click', () => openSoloGatesModal());
+  document.getElementById('btn-lor-open-gates')?.addEventListener('click', () => openSoloGatesModal());
+  syncSanctuaryTitleBadge();
   document.querySelectorAll('[data-lor-proxy]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const proxyId = btn.getAttribute('data-lor-proxy');
@@ -805,21 +819,34 @@ function buildYdkTextFromDeck(deck) {
     }
   }
   lines.push('!side');
-  return { text: lines.join('\n'), mainCount, extraCount };
+  let sideCount = 0;
+  for (const item of (deck.sideDeckRecipe || [])) {
+    const card = getCardById(item.id);
+    const code = card?.passcode || (String(item.id).startsWith('cdb_') ? String(item.id).slice(4) : null);
+    if (!code) continue;
+    const qty = Math.max(1, Math.min(3, item.count || 1));
+    for (let i = 0; i < qty; i++) {
+      lines.push(String(Number(code) || code));
+      sideCount++;
+    }
+  }
+  return { text: lines.join('\n'), mainCount, extraCount, sideCount };
 }
 
 async function copyDeckToClipboard(deck) {
   if (!deck) return;
-  const { text, mainCount, extraCount } = buildYdkTextFromDeck(deck);
+  const { text, mainCount, extraCount, sideCount } = buildYdkTextFromDeck(deck);
+  const sideLabel = sideCount > 0 ? ` / Side ${sideCount}` : '';
   await copyTextToClipboard(
     text,
-    `คัดลอก YDK ของ "${deck.name}" ลง Clipboard แล้ว (Main ${mainCount} / Extra ${extraCount})`
+    `คัดลอก YDK ของ "${deck.name}" ลง Clipboard แล้ว (Main ${mainCount} / Extra ${extraCount}${sideLabel})`
   );
 }
 
 function buildYdkeFromDeck(deck) {
   const mainCodes = [];
   const extraCodes = [];
+  const sideCodes = [];
   for (const item of (deck.mainDeckRecipe || [])) {
     const card = getCardById(item.id);
     const code = card?.passcode || (String(item.id).startsWith('cdb_') ? String(item.id).slice(4) : null);
@@ -838,19 +865,30 @@ function buildYdkeFromDeck(deck) {
     const qty = Math.max(1, Math.min(3, item.count || 1));
     for (let i = 0; i < qty; i++) extraCodes.push(num);
   }
+  for (const item of (deck.sideDeckRecipe || [])) {
+    const card = getCardById(item.id);
+    const code = card?.passcode || (String(item.id).startsWith('cdb_') ? String(item.id).slice(4) : null);
+    if (!code) continue;
+    const num = Number(code);
+    if (!Number.isInteger(num) || num <= 0) continue;
+    const qty = Math.max(1, Math.min(3, item.count || 1));
+    for (let i = 0; i < qty; i++) sideCodes.push(num);
+  }
   return {
-    url: buildYdkeUrl(mainCodes, extraCodes, []),
+    url: buildYdkeUrl(mainCodes, extraCodes, sideCodes),
     mainCount: mainCodes.length,
-    extraCount: extraCodes.length
+    extraCount: extraCodes.length,
+    sideCount: sideCodes.length
   };
 }
 
 async function copyDeckYdkeToClipboard(deck) {
   if (!deck) return;
-  const { url, mainCount, extraCount } = buildYdkeFromDeck(deck);
+  const { url, mainCount, extraCount, sideCount } = buildYdkeFromDeck(deck);
+  const sideLabel = sideCount > 0 ? ` / Side ${sideCount}` : '';
   await copyTextToClipboard(
     url,
-    `คัดลอก YDKE ของ "${deck.name}" ลง Clipboard แล้ว (Main ${mainCount} / Extra ${extraCount})`
+    `คัดลอก YDKE ของ "${deck.name}" ลง Clipboard แล้ว (Main ${mainCount} / Extra ${extraCount}${sideLabel})`
   );
 }
 
@@ -2083,14 +2121,18 @@ function setupAiDifficultySelector() {
 }
 
 // ==================== STARTING DUELS (SOLO & SANDBOX VIA RPS) ====================
-function startSoloDuel() {
+function startSoloDuel(gateOverride = null) {
   clearRpsTimers();
+  const isGateLaunch = Boolean(gateOverride && typeof gateOverride === 'object' && gateOverride.gateId);
   const playerName = document.getElementById('input-player-name').value.trim() || 'Player 1';
-  const aiDeckId = resolveOpponentDeckId();
-  const aiDifficulty = appState.aiDifficulty || 'normal';
+  const aiDeckId = (isGateLaunch && gateOverride.aiDeckId) ? gateOverride.aiDeckId : resolveOpponentDeckId();
+  const aiDifficulty = (isGateLaunch && gateOverride.aiDifficulty) ? gateOverride.aiDifficulty : (appState.aiDifficulty || 'normal');
   const diffSuffix = aiDifficulty === 'easy' ? 'Easy' : aiDifficulty === 'hard' ? 'Hard' : 'Normal';
-  const aiName = `YGOPro AI (${diffSuffix})`;
+  const aiName = isGateLaunch && gateOverride.bossLabel
+    ? `${gateOverride.bossLabel} (${diffSuffix})`
+    : `YGOPro AI (${diffSuffix})`;
   const customPayload = buildSelectedCustomDeckPayload(appState.selectedDeckId);
+  appState.activeSoloGateId = isGateLaunch ? gateOverride.gateId : null;
 
   const session = new RpsSession([playerName, aiName]);
   session.submitMove(1, pickRandomRpsMove());
@@ -3204,7 +3246,21 @@ function renderDuelScreen(renderOpts = {}) {
     const reasonText = state.winReason === 'surrender'
       ? t(lang, isWin ? 'surrenderOppReason' : 'surrenderSelfReason')
       : (state.winReasonTh || state.winReason || '');
-    document.getElementById('duel-result-reason').textContent = reasonText;
+    let rewardNotice = '';
+    if (appState.gameMode === 'SOLO' && appState.lastRecordedResultDuelId !== state.duelId) {
+      appState.lastRecordedResultDuelId = state.duelId;
+      const { newlyClearedGate } = recordSoloDuelOutcome({
+        isWin,
+        gateId: appState.activeSoloGateId
+      });
+      syncSanctuaryTitleBadge();
+      renderPlaymatPicker();
+      if (newlyClearedGate) {
+        const pmNote = newlyClearedGate.rewardPlaymatName ? ` + Playmat "${newlyClearedGate.rewardPlaymatName}"` : '';
+        rewardNotice = ` | Gate Cleared! Unlocked Title "${newlyClearedGate.rewardTitle}"${pmNote}`;
+      }
+    }
+    document.getElementById('duel-result-reason').textContent = `${reasonText}${rewardNotice}`;
 
     const lethalBattleFinish = prevSnapshot && isBattleEventLethal(state.lastBattleEvent, prevSnapshot, state, myIdx);
     const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
@@ -7372,27 +7428,129 @@ function setupAIStudioEvents() {
   });
 }
 
-// ==================== PLAYMAT & LANGUAGE CONTROLLER ====================
+// ==================== SOLO GATE LADDER & PLAYMAT / LANGUAGE CONTROLLER ====================
+function syncSanctuaryTitleBadge() {
+  const progress = loadGateProgress();
+  const badgeEl = document.getElementById('lor-hero-title-badge');
+  if (badgeEl) {
+    const streakText = progress.streak >= 2 ? ` · STREAK ${progress.streak}` : '';
+    const titleText = progress.equippedTitle && progress.equippedTitle !== 'Challenger'
+      ? `ANCIENT DUEL SANCTUARY · ${progress.equippedTitle.toUpperCase()}${streakText}`
+      : `ANCIENT DUEL SANCTUARY${streakText}`;
+    badgeEl.textContent = titleText;
+  }
+}
+
+function renderSoloGatesModal() {
+  const progress = loadGateProgress();
+  const gates = resolveSoloGates(PRESET_DECKS, progress);
+  const recordEl = document.getElementById('sg-record-pill');
+  const streakEl = document.getElementById('sg-streak-pill');
+  if (recordEl) recordEl.textContent = `Record: ${progress.wins}W - ${progress.losses}L`;
+  if (streakEl) streakEl.textContent = `Streak: ${progress.streak} (Best ${progress.bestStreak})`;
+
+  const titlesList = document.getElementById('sg-titles-list');
+  if (titlesList) {
+    titlesList.innerHTML = '';
+    for (const title of progress.unlockedTitles) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `sg-title-chip${title === progress.equippedTitle ? ' active' : ''}`;
+      btn.textContent = title;
+      btn.addEventListener('click', () => {
+        equipDuelistTitle(title);
+        syncSanctuaryTitleBadge();
+        renderSoloGatesModal();
+        showToast(`Equipped Title: ${title}`);
+      });
+      titlesList.appendChild(btn);
+    }
+  }
+
+  const grid = document.getElementById('sg-gates-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  for (const gate of gates) {
+    const coverCard = gate.deck ? getCardById(gate.deck.coverCardId) : null;
+    const card = document.createElement('article');
+    card.className = `sg-gate-card${gate.isCleared ? ' is-cleared' : ''}${!gate.isUnlocked ? ' is-locked' : ''}`;
+    const rewardText = gate.rewardPlaymatName
+      ? `Title: ${gate.rewardTitle} + Playmat: ${gate.rewardPlaymatName}`
+      : `Title: ${gate.rewardTitle}`;
+    const statusBadge = gate.isCleared ? 'CLEARED' : (gate.isUnlocked ? 'OPEN' : 'LOCKED');
+    card.innerHTML = `
+      <div class="sg-gate-top">
+        <span class="sg-gate-tier">${escapeHtml(gate.tierLabel)}</span>
+        <span class="sg-gate-status ${gate.isCleared ? 'is-cleared' : ''}">${statusBadge}</span>
+      </div>
+      <div class="sg-gate-body">
+        <div class="sg-gate-art-wrap">
+          <img class="sg-gate-art" src="${escapeHtml(getCardArtUrl(coverCard))}" alt="${escapeHtml(gate.bossTitle)}" />
+        </div>
+        <div class="sg-gate-info">
+          <h3 class="sg-gate-boss">${escapeHtml(gate.bossTitle)}</h3>
+          <div class="sg-gate-deck">Deck: ${escapeHtml(gate.deck?.name || 'Meta Boss')} (${gate.difficulty.toUpperCase()} AI)</div>
+          <div class="sg-gate-reward">Reward: ${escapeHtml(rewardText)}</div>
+        </div>
+      </div>
+      <div class="sg-gate-footer">
+        <button type="button" class="btn-gold btn-sm sg-challenge-btn" ${!gate.isUnlocked ? 'disabled' : ''}>
+          ${gate.isUnlocked ? (gate.isCleared ? 'Rematch Boss' : 'Challenge Gate') : 'Clear Previous Gate'}
+        </button>
+      </div>
+    `;
+    const img = card.querySelector('.sg-gate-art');
+    img?.addEventListener('error', () => {
+      img.src = generateProceduralCardSvg(coverCard);
+    }, { once: true });
+    card.querySelector('.sg-challenge-btn')?.addEventListener('click', () => {
+      if (!gate.isUnlocked || !gate.deck) return;
+      document.getElementById('dialog-solo-gates')?.close();
+      startSoloDuel({
+        gateId: gate.id,
+        aiDeckId: gate.deck.id,
+        aiDifficulty: gate.difficulty,
+        bossLabel: gate.bossTitle
+      });
+    });
+    grid.appendChild(card);
+  }
+}
+
+function openSoloGatesModal() {
+  renderSoloGatesModal();
+  document.getElementById('dialog-solo-gates')?.showModal();
+}
+
 function renderPlaymatPicker() {
   const container = document.getElementById('lobby-playmat-picker');
   if (!container) return;
   container.innerHTML = '';
+  const gateProgress = loadGateProgress();
 
   for (const pm of PLAYMATS) {
+    const unlocked = isPlaymatUnlockedByGate(pm.id, gateProgress);
+    const reqGate = getGateRequirementForPlaymat(pm.id);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `playmat-chip ${pm.id === appState.playmatId ? 'active' : ''}`;
+    btn.className = `playmat-chip ${pm.id === appState.playmatId ? 'active' : ''}${!unlocked ? ' is-locked' : ''}`;
     btn.setAttribute('data-playmat-id', pm.id);
+    btn.disabled = !unlocked;
+    const baseLabel = appState.lang === 'en' ? pm.nameEn : pm.nameTh;
+    btn.title = unlocked
+      ? baseLabel
+      : `Clear ${reqGate?.tierLabel || 'Solo Gate'} to unlock this Sanctuary Playmat`;
     btn.innerHTML = `
       <span class="playmat-swatch" style="background:${pm.swatch};border-color:${pm.borderAccent}"></span>
-      <span>${pm.icon} ${appState.lang === 'en' ? pm.nameEn : pm.nameTh}</span>
+      <span>${pm.icon} ${escapeHtml(baseLabel)}${!unlocked ? ' [Locked]' : ''}</span>
     `;
     btn.addEventListener('click', () => {
+      if (!unlocked) return;
       appState.playmatId = pm.id;
       savePlaymat(pm.id);
       applyPlaymatTheme();
-      const label = appState.lang === 'en' ? pm.nameEn : pm.nameTh;
-      showToast(`${pm.icon} ${appState.lang === 'en' ? 'Playmat:' : 'เปลี่ยนสนามเป็น:'} ${label}`);
+      renderPlaymatPicker();
+      showToast(`${pm.icon} ${appState.lang === 'en' ? 'Playmat:' : 'เปลี่ยนสนามเป็น:'} ${baseLabel}`);
     });
     container.appendChild(btn);
   }

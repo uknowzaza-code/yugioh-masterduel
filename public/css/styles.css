@@ -10472,6 +10472,161 @@ dialog.deck-editor-dialog::backdrop {
   cursor: not-allowed;
 }
 
+/* Deck Editor Pro: Master Duel F&L Banlist Badges & Sample Hand Tester */
+.de-insp-art-frame {
+  position: relative;
+}
+
+.de-ban-badge {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-family: var(--font-num);
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  z-index: 3;
+}
+
+.de-ban-badge.de-ban-0 {
+  background: #7f1d1d;
+  border: 2px solid #ef4444;
+  color: #fecaca;
+}
+
+.de-ban-badge.de-ban-1 {
+  background: #7c2d12;
+  border: 2px solid #f97316;
+  color: #ffedd5;
+}
+
+.de-ban-badge.de-ban-2 {
+  background: #713f12;
+  border: 2px solid #eab308;
+  color: #fef08a;
+}
+
+.de-card-tile.is-ban-violation {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 1px #ef4444;
+}
+
+.de-banlist-pill {
+  padding: 3px 8px;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid rgba(201, 151, 56, 0.55);
+  background: #1b160e;
+  color: #d9c28a;
+}
+
+.de-banlist-pill.is-alert {
+  border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.55);
+  color: #fecaca;
+}
+
+.de-banlist-toggle.is-strict {
+  border-color: #f59e0b;
+  background: #472810;
+  color: #fde68a;
+}
+
+.de-insp-ban-note {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+  padding: 3px 6px;
+  border: 1px solid rgba(201, 151, 56, 0.35);
+  background: #14100b;
+  color: #d6c5a3;
+}
+
+.de-insp-ban-note.is-limit-0 {
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.de-insp-ban-note.is-limit-1 {
+  border-color: #f97316;
+  color: #fdba74;
+}
+
+.de-insp-ban-note.is-limit-2 {
+  border-color: #eab308;
+  color: #fde047;
+}
+
+.de-sample-hand-panel {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1.5px solid #d4a644;
+  background: linear-gradient(180deg, rgba(36, 28, 16, 0.94) 0%, rgba(16, 13, 9, 0.98) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 165, 0.25);
+}
+
+.de-sample-hand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.de-sample-title {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: #f8dc81;
+}
+
+.de-sample-stats {
+  font-size: 0.74rem;
+  color: #dfd1b4;
+}
+
+.de-sample-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.de-sample-hand-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.de-sample-card {
+  border: 1px solid #c99738;
+  background: #0b0907;
+  cursor: pointer;
+}
+
+.de-sample-card img {
+  width: 100%;
+  aspect-ratio: 59 / 86;
+  object-fit: cover;
+  display: block;
+}
+
+.de-target-btn.active {
+  border-color: #f59e0b;
+  background: #472810;
+  color: #fde68a;
+}
+
 @media (max-width: 960px) {
   .de-workspace {
     grid-template-columns: 1fr;
@@ -10480,6 +10635,273 @@ dialog.deck-editor-dialog::backdrop {
 
   .de-inspector-col {
     display: none;
+  }
+}
+
+/* ==================== SANCTUARY SOLO GATE LADDER & UNLOCKABLE PLAYMATS ==================== */
+dialog.solo-gates-dialog {
+  width: min(980px, 95vw);
+  max-height: 90dvh;
+  padding: 0;
+  border: 2px solid #d4a644;
+  border-radius: 2px;
+  background: #100d0a;
+  color: #f3e6c8;
+  overflow: hidden;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.92);
+}
+
+dialog.solo-gates-dialog::backdrop {
+  background: rgba(5, 4, 3, 0.82);
+}
+
+.sg-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+}
+
+.sg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: linear-gradient(180deg, #271e13 0%, #120e0a 100%);
+  border-bottom: 1.5px solid #c99738;
+  flex-wrap: wrap;
+}
+
+.sg-kicker {
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #d4a644;
+}
+
+.sg-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f8dc81;
+}
+
+.sg-header-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sg-stat-pill {
+  padding: 4px 10px;
+  border: 1px solid rgba(201, 151, 56, 0.55);
+  background: #16120c;
+  color: #f3e4c2;
+  font-family: var(--font-num);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.sg-titles-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid rgba(201, 151, 56, 0.3);
+  background: #14100b;
+  flex-wrap: wrap;
+}
+
+.sg-titles-label {
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cbbba0;
+}
+
+.sg-titles-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sg-title-chip {
+  padding: 4px 10px;
+  border: 1px solid rgba(201, 151, 56, 0.45);
+  background: #1b150e;
+  color: #d9c9a9;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sg-title-chip.active {
+  border-color: #f8dc81;
+  background: #4b3616;
+  color: #fef0b0;
+}
+
+.sg-gates-grid {
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.sg-gate-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid rgba(201, 151, 56, 0.52);
+  background: linear-gradient(180deg, rgba(30, 24, 16, 0.94) 0%, rgba(14, 11, 8, 0.98) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 228, 150, 0.22);
+}
+
+.sg-gate-card.is-cleared {
+  border-color: #f0c965;
+}
+
+.sg-gate-card.is-locked {
+  opacity: 0.62;
+  border-color: rgba(160, 140, 110, 0.32);
+}
+
+.sg-gate-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sg-gate-tier {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #e6c367;
+}
+
+.sg-gate-status {
+  padding: 2px 7px;
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  border: 1px solid rgba(201, 151, 56, 0.5);
+  color: #dfd1b4;
+}
+
+.sg-gate-status.is-cleared {
+  border-color: #f8dc81;
+  background: rgba(201, 151, 56, 0.24);
+  color: #fef08a;
+}
+
+.sg-gate-body {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.sg-gate-art-wrap {
+  width: 60px;
+  height: 86px;
+  flex-shrink: 0;
+  padding: 2px;
+  border: 1.5px solid #c99738;
+  background: #0a0806;
+}
+
+.sg-gate-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sg-gate-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sg-gate-boss {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #f7eed6;
+}
+
+.sg-gate-deck {
+  font-size: 0.76rem;
+  color: #d6c5a3;
+}
+
+.sg-gate-reward {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #f0c965;
+}
+
+.sg-gate-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.playmat-chip.is-locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* Unlockable Prestige Sanctuary Playmat Variants */
+.playmat-container.playmat-sanctuary-gold {
+  --playmat-art: url('/assets/textures/sanctuary_playmat.webp');
+  border-color: #f8dc81;
+}
+
+.playmat-container.playmat-sanctuary-gold::before {
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 50%, rgba(248, 220, 129, 0.14) 0%, transparent 66%),
+    radial-gradient(ellipse 100% 96% at 50% 50%, transparent 52%, rgba(16, 11, 4, 0.52) 100%);
+}
+
+.playmat-container.playmat-sanctuary-eclipse {
+  --playmat-art: url('/assets/textures/sanctuary_playmat.webp');
+  border-color: #dc2626;
+}
+
+.playmat-container.playmat-sanctuary-eclipse::before {
+  background:
+    radial-gradient(ellipse 74% 64% at 50% 50%, rgba(185, 28, 28, 0.16) 0%, transparent 66%),
+    radial-gradient(ellipse 100% 96% at 50% 50%, transparent 50%, rgba(18, 4, 6, 0.62) 100%);
+}
+
+.playmat-container.playmat-sanctuary-solar {
+  --playmat-art: url('/assets/textures/sanctuary_playmat.webp');
+  border-color: #fef08a;
+}
+
+.playmat-container.playmat-sanctuary-solar::before {
+  background:
+    radial-gradient(ellipse 78% 68% at 50% 50%, rgba(245, 158, 11, 0.2) 0%, transparent 68%),
+    radial-gradient(ellipse 100% 96% at 50% 50%, transparent 54%, rgba(22, 12, 3, 0.48) 100%);
+}
+
+@media (max-width: 760px) {
+  .sg-gates-grid {
+    grid-template-columns: 1fr;
   }
 }
 

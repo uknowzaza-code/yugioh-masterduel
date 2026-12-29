@@ -31,6 +31,7 @@ import {
 } from './src/cards/index.js';
 import { validateCardSchema } from './src/cards/schema.js';
 import { checkCardStaticHealth } from './src/cards/cardBugChecker.js';
+import { auditBanlistEntries } from './src/cards/banlist.js';
 import { parseYdkeUrl } from './src/cards/ydke.js';
 import { startMdmMetaScheduler, getMdmMetaStatus, getActiveMdmSnapshot } from './src/meta/mdmMetaScheduler.js';
 
@@ -707,8 +708,10 @@ const server = http.createServer(async (req, res) => {
       const rawName = String(payload.name || '').trim();
       const rawMain = Array.isArray(payload.mainDeckRecipe) ? payload.mainDeckRecipe : [];
       const rawExtra = Array.isArray(payload.extraDeckRecipe) ? payload.extraDeckRecipe : [];
+      const rawSide = Array.isArray(payload.sideDeckRecipe) ? payload.sideDeckRecipe : [];
+      const banlistMode = payload.banlistMode === 'strict' ? 'strict' : 'unlimited';
 
-      if (rawMain.length === 0 && rawExtra.length === 0) {
+      if (rawMain.length === 0 && rawExtra.length === 0 && rawSide.length === 0) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: false, error: 'Deck must contain at least 1 card.' }));
         return;
@@ -721,6 +724,9 @@ const server = http.createServer(async (req, res) => {
       const mainOrder = [];
       const extraCounts = new Map();
       const extraOrder = [];
+      const sideCounts = new Map();
+      const sideOrder = [];
+      const totalCopiesByCardId = new Map();
 
       const addEntries = (entries, defaultSection) => {
         for (const item of entries) {
@@ -746,25 +752,33 @@ const server = http.createServer(async (req, res) => {
           if (!health.ok) {
             buggyPasscodes.push({ passcode: String(card.passcode || card.id), name: card.name || card.id, errors: health.errors });
           }
+          const usedTotal = totalCopiesByCardId.get(card.id) || 0;
+          const allowedAdd = Math.max(0, Math.min(qty, 3 - usedTotal));
+          if (allowedAdd <= 0) continue;
+          totalCopiesByCardId.set(card.id, usedTotal + allowedAdd);
+
           const isExtra = Boolean(card.isExtraDeck || ['FUSION', 'SYNCHRO', 'XYZ', 'LINK'].includes(card.frame));
-          const targetSection = isExtra ? 'extra' : (defaultSection === 'extra' ? 'main' : 'main');
-          const counts = targetSection === 'extra' ? extraCounts : mainCounts;
-          const order = targetSection === 'extra' ? extraOrder : mainOrder;
+          const targetSection = defaultSection === 'side' ? 'side' : (isExtra ? 'extra' : 'main');
+          const counts = targetSection === 'side' ? sideCounts : (targetSection === 'extra' ? extraCounts : mainCounts);
+          const order = targetSection === 'side' ? sideOrder : (targetSection === 'extra' ? extraOrder : mainOrder);
           if (!counts.has(card.id)) {
             counts.set(card.id, 0);
             order.push(card.id);
           }
-          counts.set(card.id, Math.min(3, counts.get(card.id) + qty));
+          counts.set(card.id, counts.get(card.id) + allowedAdd);
         }
       };
 
       addEntries(rawMain, 'main');
       addEntries(rawExtra, 'extra');
+      addEntries(rawSide, 'side');
 
       const mainDeckRecipe = mainOrder.map((id) => ({ id, count: mainCounts.get(id) }));
       const extraDeckRecipe = extraOrder.map((id) => ({ id, count: extraCounts.get(id) }));
+      const sideDeckRecipe = sideOrder.map((id) => ({ id, count: sideCounts.get(id) }));
       const mainCount = mainDeckRecipe.reduce((acc, r) => acc + r.count, 0);
       const extraCount = extraDeckRecipe.reduce((acc, r) => acc + r.count, 0);
+      const sideCount = sideDeckRecipe.reduce((acc, r) => acc + r.count, 0);
 
       if (mainCount === 0) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -781,10 +795,33 @@ const server = http.createServer(async (req, res) => {
         res.end(JSON.stringify({ ok: false, error: `Extra Deck cannot exceed 15 cards (currently ${extraCount}).` }));
         return;
       }
+      if (sideCount > 15) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: `Side Deck cannot exceed 15 cards (currently ${sideCount}).` }));
+        return;
+      }
 
       const newCardsList = Array.from(resolvedNewCards.values());
       if (newCardsList.length > 0) {
         registerRuntimeCards(newCardsList);
+      }
+
+      const allBanAuditEntries = [...mainDeckRecipe, ...extraDeckRecipe, ...sideDeckRecipe]
+        .map((r) => ({ card: getCardById(r.id) || resolvedNewCards.get(r.id), count: r.count }))
+        .filter((e) => Boolean(e.card));
+      const banAudit = auditBanlistEntries(allBanAuditEntries);
+      if (banlistMode === 'strict' && !banAudit.ok) {
+        const msg = banAudit.violations
+          .slice(0, 4)
+          .map((v) => `${v.name} (${v.count}/${v.limit})`)
+          .join(', ');
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          ok: false,
+          error: `Strict Master Duel Banlist violation: ${msg}`,
+          banlistViolations: banAudit.violations
+        }));
+        return;
       }
 
       const preferredCoverId = String(payload.coverCardId || '').trim();
@@ -810,6 +847,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (detectedStyles.size === 0) detectedStyles.add('CONTROL');
 
+      const sideTag = sideCount > 0 ? ` / Side ${sideCount}` : '';
       const deck = {
         id: deckId,
         name: deckName,
@@ -820,19 +858,21 @@ const server = http.createServer(async (req, res) => {
         badge: 'CUSTOM DECK',
         themeColor: '#d4a644',
         coverCardId: firstCoverId,
-        difficulty: `Custom Deck (Main ${mainCount} / Extra ${extraCount})`,
-        summary: `Custom edited deck. Main Deck: ${mainCount} cards, Extra Deck: ${extraCount} cards.`,
-        summaryTh: `เด็คที่ปรับแต่งเอง • Main ${mainCount} ใบ / Extra ${extraCount} ใบ`,
+        difficulty: `Custom Deck (Main ${mainCount} / Extra ${extraCount}${sideTag})`,
+        summary: `Custom edited deck. Main Deck: ${mainCount} cards, Extra Deck: ${extraCount} cards${sideCount > 0 ? `, Side Deck: ${sideCount} cards` : ''}.`,
+        summaryTh: `เด็คที่ปรับแต่งเอง • Main ${mainCount} ใบ / Extra ${extraCount} ใบ${sideCount > 0 ? ` / Side ${sideCount} ใบ` : ''}`,
         comboGuide: [
-          `Main Deck: ${mainCount} cards • Extra Deck: ${extraCount} cards.`,
+          `Main Deck: ${mainCount} cards • Extra Deck: ${extraCount} cards${sideCount > 0 ? ` • Side Deck: ${sideCount} cards` : ''}.`,
           'Click "Edit Deck" anytime to add or swap any card from the full catalog.'
         ],
         comboGuideTh: [
-          `Main Deck: ${mainCount} ใบ • Extra Deck: ${extraCount} ใบ`,
+          `Main Deck: ${mainCount} ใบ • Extra Deck: ${extraCount} ใบ${sideCount > 0 ? ` • Side Deck: ${sideCount} ใบ` : ''}`,
           'กด "แก้ไขเด็ค" เพื่อเพิ่มหรือเปลี่ยนการ์ดใบใดก็ได้ตลอดเวลา'
         ],
         mainDeckRecipe,
         extraDeckRecipe,
+        sideDeckRecipe,
+        banlistMode,
         isCustomYdk: true
       };
 
@@ -851,7 +891,14 @@ const server = http.createServer(async (req, res) => {
         deck,
         cards: updatedCards,
         customDecks: updatedDecks,
-        stats: { mainCount, extraCount, missingPasscodes, buggyPasscodes }
+        stats: {
+          mainCount,
+          extraCount,
+          sideCount,
+          missingPasscodes,
+          buggyPasscodes,
+          banlistViolations: banAudit.violations
+        }
       }));
     } catch (err) {
       res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -875,6 +922,7 @@ const server = http.createServer(async (req, res) => {
       let hasExplicitSection = false;
       const mainCodes = [];
       const extraCodes = [];
+      const sideCodes = [];
       let sideIgnoredCount = 0;
       let createdByHint = '';
       let isYdkeFormat = false;
@@ -885,7 +933,8 @@ const server = http.createServer(async (req, res) => {
         hasExplicitSection = true;
         mainCodes.push(...ydkeParsed.mainCodes);
         extraCodes.push(...ydkeParsed.extraCodes);
-        sideIgnoredCount = ydkeParsed.sideCodes.length;
+        sideCodes.push(...ydkeParsed.sideCodes.slice(0, 15));
+        sideIgnoredCount = Math.max(0, ydkeParsed.sideCodes.length - 15);
       } else {
         for (const rawLine of ydkText.split(/\r?\n/)) {
           const line = rawLine.replace(/^\uFEFF/, '').trim();
@@ -918,6 +967,7 @@ const server = http.createServer(async (req, res) => {
           if (!code || Number.isNaN(code)) continue;
           if (section === 'main') mainCodes.push(code);
           else if (section === 'extra') extraCodes.push(code);
+          else if (sideCodes.length < 15) sideCodes.push(code);
           else sideIgnoredCount++;
         }
       }
@@ -934,6 +984,7 @@ const server = http.createServer(async (req, res) => {
       const checkedCodes = new Set();
       const finalMainCodes = [];
       const finalExtraCodes = [];
+      const finalSideCodes = [];
 
       const resolveCode = (code) => {
         let card = getCardById(String(code));
@@ -977,6 +1028,11 @@ const server = http.createServer(async (req, res) => {
           finalMainCodes.push(code);
         }
       }
+      for (const code of sideCodes) {
+        const card = resolveCode(code);
+        if (!card) continue;
+        finalSideCodes.push(code);
+      }
 
       if (finalMainCodes.length === 0 && finalExtraCodes.length === 0) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -1002,8 +1058,10 @@ const server = http.createServer(async (req, res) => {
 
       const mainDeckRecipe = toRecipe(finalMainCodes);
       const extraDeckRecipe = toRecipe(finalExtraCodes);
+      const sideDeckRecipe = toRecipe(finalSideCodes);
       const actualMainCount = mainDeckRecipe.reduce((acc, r) => acc + r.count, 0);
       const actualExtraCount = extraDeckRecipe.reduce((acc, r) => acc + r.count, 0);
+      const actualSideCount = sideDeckRecipe.reduce((acc, r) => acc + r.count, 0);
 
       const newCardsList = Array.from(resolvedNewCards.values());
       if (newCardsList.length > 0) {
@@ -1049,6 +1107,7 @@ const server = http.createServer(async (req, res) => {
         ],
         mainDeckRecipe,
         extraDeckRecipe,
+        sideDeckRecipe,
         isCustomYdk: true
       };
 
@@ -1069,6 +1128,7 @@ const server = http.createServer(async (req, res) => {
         stats: {
           mainCount: actualMainCount,
           extraCount: actualExtraCount,
+          sideCount: actualSideCount,
           sideIgnoredCount,
           missingPasscodes,
           buggyPasscodes

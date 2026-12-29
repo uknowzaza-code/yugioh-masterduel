@@ -48,6 +48,36 @@ export const PLAYMATS = [
     icon: '✦',
     swatch: 'linear-gradient(135deg, #9f1239, #2a0a18)',
     borderAccent: '#fb7185'
+  },
+  {
+    id: 'sanctuary_gold',
+    cssClass: 'playmat-sanctuary-gold',
+    nameTh: 'แท่นหินทองคำพันปี (Gate I)',
+    nameEn: 'Gilded Obsidian Altar',
+    icon: '◆',
+    swatch: 'linear-gradient(135deg, #d4a644, #1c150c)',
+    borderAccent: '#f8dc81',
+    unlockGateId: 'gate_1_bronze'
+  },
+  {
+    id: 'sanctuary_eclipse',
+    cssClass: 'playmat-sanctuary-eclipse',
+    nameTh: 'วิหารสุริยุปราคา (Gate II)',
+    nameEn: 'Imperial Eclipse Sanctum',
+    icon: '◈',
+    swatch: 'linear-gradient(135deg, #7f1d1d, #1a120b)',
+    borderAccent: '#f59e0b',
+    unlockGateId: 'gate_2_silver'
+  },
+  {
+    id: 'sanctuary_solar',
+    cssClass: 'playmat-sanctuary-solar',
+    nameTh: 'วิหารสุริยันฟาโรห์ (Gate IV)',
+    nameEn: 'Solar Pharaoh Sanctuary',
+    icon: '★',
+    swatch: 'linear-gradient(135deg, #f59e0b, #451a03)',
+    borderAccent: '#fef08a',
+    unlockGateId: 'gate_4_champion'
   }
 ];
 
@@ -80,6 +110,9 @@ export function getPlaymatById(playmatId) {
 export function getPlaymatBackgroundUrl(playmatId) {
   const id = getPlaymatById(playmatId).id;
   if (id === 'ruins') {
+    return "url('/assets/textures/sanctuary_playmat.webp')";
+  }
+  if (id === 'sanctuary_gold' || id === 'sanctuary_eclipse' || id === 'sanctuary_solar') {
     return "url('/assets/textures/sanctuary_playmat.webp')";
   }
   let svg = '';
