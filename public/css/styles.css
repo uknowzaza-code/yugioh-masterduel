@@ -1,5 +1,5 @@
 /**
- * Yu-Gi-Oh! Master Duel Web — Unified Arcade-Gold Design System
+ * Yu-Gi-Oh! Master Duel Web - Unified Arcade-Gold Design System
  * Single consolidated stylesheet (replaces legacy styles.css + theme-minimal.css).
  * Zero backdrop-filter blur, zero background-attachment fixed, zero transition-all shorthands,
  * zero animated box-shadow keyframes, strict WCAG AA contrast (>= 4.5:1),
@@ -153,6 +153,8 @@ html {
   text-size-adjust: 100%;
   overscroll-behavior: none;
   background-color: var(--bg-void);
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
@@ -166,6 +168,7 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
+  max-width: 100%;
   overflow-x: clip;
   overflow-wrap: break-word;
   overscroll-behavior: none;
@@ -618,11 +621,11 @@ textarea:focus {
 }
 
 .deck-select-panel {
-  background-color: var(--bg-surface-1);
-  border: 1px solid var(--border-gold);
-  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #10192b 0%, #0a101d 100%);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 6px;
   padding: var(--space-5);
-  box-shadow: var(--shadow-md);
+  box-shadow: inset 0 1px 0 rgba(255, 224, 130, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.7), var(--shadow-md);
 }
 
 .mode-select-panel {
@@ -724,18 +727,20 @@ textarea:focus {
 
 .meta-sync-status {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   margin-top: 4px;
   font-size: var(--fs-xs);
   color: #7dd3fc;
   opacity: 0.92;
+  line-height: 1.35;
 }
 
 .meta-sync-status::before {
   content: '';
   width: 7px;
   height: 7px;
+  margin-top: 5px;
   border-radius: 50%;
   background-color: #22c55e;
   box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
@@ -756,10 +761,11 @@ textarea:focus {
 /* 55 Decks Bounded Scrollable Grid */
 .deck-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  align-items: stretch;
   align-content: start;
   gap: 10px;
-  max-height: 380px;
+  max-height: 392px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px 6px 4px 2px;
@@ -767,16 +773,18 @@ textarea:focus {
   scrollbar-color: rgba(245, 197, 66, 0.45) rgba(7, 11, 20, 0.4);
 }
 
-/* Real deck tile class (.deck-choice-card) — fixes legacy dead .deck-tile selector */
+/* Real deck tile class (.deck-choice-card) - fixes legacy dead .deck-tile selector */
 .deck-choice-card {
   position: relative;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 6px;
   padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(180deg, rgba(22, 34, 61, 0.92) 0%, rgba(12, 20, 38, 0.96) 100%);
-  border: 1.5px solid var(--border-subtle);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(20, 31, 56, 0.96) 0%, rgba(11, 18, 34, 0.98) 100%);
+  border: 1.5px solid rgba(148, 163, 184, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 224, 130, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.65);
   cursor: pointer;
   min-width: 0;
   overflow: hidden;
@@ -836,18 +844,21 @@ textarea:focus {
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   object-fit: cover;
-  border: 1px solid var(--border-strong);
-  background-color: var(--bg-void);
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  background:
+    radial-gradient(ellipse 65% 80% at 50% 50%, #3b2416 0%, #191220 75%, #0a0e1a 100%);
 }
 
 .deck-choice-badge {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 5px;
+  letter-spacing: 0.02em;
+  padding: 2px 6px;
+  border-radius: 4px;
   background-color: rgba(245, 197, 66, 0.14);
+  border: 1px solid rgba(245, 197, 66, 0.28);
   color: var(--gold-bright);
   display: inline-block;
   margin-bottom: 3px;
@@ -858,10 +869,10 @@ textarea:focus {
 }
 
 .deck-choice-title {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-main);
-  line-height: 1.28;
+  line-height: 1.26;
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -870,9 +881,12 @@ textarea:focus {
 }
 
 .deck-choice-diff {
-  font-size: var(--fs-xs);
+  font-size: 0.72rem;
   color: var(--text-secondary);
-  line-height: 1.35;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .deck-choice-card:has(.deck-card-delete-btn) .deck-choice-info {
@@ -1187,15 +1201,21 @@ textarea:focus {
 }
 
 .qr-box {
-  background: #ffffff;
-  border-radius: var(--radius-sm);
-  padding: 4px;
+  background: #f8fafc;
+  border: 1.5px solid var(--border-gold);
+  border-radius: 6px;
+  padding: 6px;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
 }
 
-.qr-box img {
-  width: 72px;
-  height: 72px;
+.qr-box img,
+.qr-box svg {
+  width: 84px;
+  height: 84px;
   display: block;
 }
 
@@ -2260,10 +2280,13 @@ textarea:focus {
 .emz-slot:empty::before,
 .card-zone-box:empty::before {
   content: attr(data-slot-label);
-  font-size: 0.625rem;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   text-align: center;
-  color: rgba(203, 213, 225, 0.55);
+  color: rgba(241, 245, 249, 0.86);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
   pointer-events: none;
   padding: 0 3px;
 }
@@ -2549,16 +2572,18 @@ textarea:focus {
 }
 
 #phase-steps-bar.phase-steps {
+  position: relative;
+  z-index: 12;
   display: inline-flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
   gap: 4px;
   padding: 4px 10px;
-  background-color: rgba(7, 11, 20, 0.9);
-  border: 1px solid var(--border-gold);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-sm);
+  background: linear-gradient(180deg, rgba(16, 24, 42, 0.96) 0%, rgba(7, 11, 20, 0.96) 100%);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 130, 0.18), var(--shadow-sm);
   max-width: 100%;
 }
 
@@ -2925,7 +2950,7 @@ textarea:focus {
   color: var(--gold-bright);
 }
 
-/* Card Frame Types (clean full frames — NO clashing border-top accent!) */
+/* Card Frame Types (clean full frames - NO clashing border-top accent!) */
 .frame-normal { background: var(--frame-normal); }
 .frame-effect { background: var(--frame-effect); }
 .frame-ritual { background: var(--frame-ritual); border-color: #93c5fd; }
@@ -2942,6 +2967,10 @@ textarea:focus {
   align-items: center;
   justify-content: space-between;
   gap: 2px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   background: rgba(7, 11, 20, 0.78);
   color: #ffffff;
   padding: 1px 3px;
@@ -2949,6 +2978,7 @@ textarea:focus {
 }
 
 .card-mini-title {
+  flex: 1 1 auto;
   font-size: 0.55rem;
   font-weight: 700;
   white-space: nowrap;
@@ -3201,7 +3231,7 @@ textarea:focus {
 }
 
 /* ==================== 11. CHAIN STACK, CHAIN PROMPT & FIELD PICK OVERLAYS ==================== */
-/* Anchored TOP-LEFT of battlefield — NEVER collides with Turn Orb or End Turn! */
+/* Anchored TOP-LEFT of battlefield - NEVER collides with Turn Orb or End Turn! */
 .chain-stack-overlay {
   position: absolute;
   left: 10px;
@@ -3421,9 +3451,9 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   min-width: 0 !important;
   max-width: calc(100vw - 20px);
   padding: 6px 12px !important;
-  bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
-  border-radius: var(--radius-pill) !important;
-  border-color: var(--cyan-accent);
+  bottom: calc(var(--mobile-dock-h, 114px) + 58px + env(safe-area-inset-bottom, 0px)) !important;
+  border-radius: 2px !important;
+  border-color: #d4a644;
   overflow: visible;
 }
 
@@ -3700,7 +3730,7 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   font-size: 0.56rem;
 }
 
-/* Desktop-only hover fan & lift (gated to fine hover pointers — zero sticky mobile hover, zero bottom/top PC clipping!) */
+/* Desktop-only hover fan & lift (gated to fine hover pointers - zero sticky mobile hover, zero bottom/top PC clipping!) */
 @media (min-width: 1024px) and (min-height: 541px) {
   body.is-duel-active {
     display: flex;
@@ -3727,9 +3757,9 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   }
 
   .battlefield-area {
-    --slot-h: clamp(54px, min(calc((100dvh - 304px) / 5.55), calc((100vw - 560px) / 5 * 1.35)), 104px);
+    --slot-h: clamp(52px, min(calc((100dvh - 304px) / 5.85), calc((100vw - 560px) / 5 * 1.35)), 98px);
     --slot-w: calc(var(--slot-h) * 59 / 86);
-    --field-gap: clamp(10px, 1.25dvh, 16px);
+    --field-gap: clamp(9px, 1.15dvh, 14px);
     --zone-col-gap: clamp(24px, 3vw, 50px);
   }
 
@@ -3828,9 +3858,9 @@ body.is-zone-picking #field-pick-banner .chain-bar-header,
   }
 
   .battlefield-area {
-    --slot-h: clamp(50px, min(calc((100dvh - 284px) / 5.55), calc((100vw - 540px) / 5 * 1.35)), 94px);
+    --slot-h: clamp(48px, min(calc((100dvh - 284px) / 5.95), calc((100vw - 540px) / 5 * 1.35)), 88px);
     --slot-w: calc(var(--slot-h) * 59 / 86);
-    --field-gap: clamp(8px, 1.15dvh, 14px);
+    --field-gap: clamp(7px, 1.05dvh, 12px);
     --zone-col-gap: clamp(20px, 2.8vw, 44px);
     gap: 5px;
   }
@@ -4293,7 +4323,7 @@ body.is-card-dragging * {
   cursor: pointer;
 }
 
-/* Compact centered SVG pin inside zone-pick slots — NEVER overflows 45px adjacent slots! */
+/* Compact centered SVG pin inside zone-pick slots - NEVER overflows 45px adjacent slots! */
 .zone-pick-pin {
   position: absolute;
   inset: 0;
@@ -4898,7 +4928,7 @@ dialog::backdrop {
   margin-top: auto;
 }
 
-/* Dialog Callouts (full border — ZERO side-tab border-left!) */
+/* Dialog Callouts (full border - ZERO side-tab border-left!) */
 dialog .chain-trigger-desc {
   background-color: rgba(185, 28, 28, 0.22);
   border: 1px solid rgba(251, 113, 133, 0.55);
@@ -5503,7 +5533,7 @@ dialog.rps-dialog::backdrop {
   color: var(--text-main);
 }
 
-/* Toasts (full border — NO side-tab border-left!) */
+/* Toasts (full border - NO side-tab border-left!) */
 .toast-container {
   position: fixed;
   bottom: max(16px, env(safe-area-inset-bottom, 0px));
@@ -5531,7 +5561,7 @@ dialog.rps-dialog::backdrop {
 @media (max-width: 1023px), (max-height: 540px) and (max-width: 980px) {
   /* Lobby natural Step 1 -> Step 2 flow (NO order:-1 flipping Step 2 first!) */
   #screen-lobby {
-    padding: 10px max(10px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    padding: 10px max(10px, env(safe-area-inset-right, 0px)) max(84px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
   }
 
   .lobby-grid {
@@ -5550,6 +5580,8 @@ dialog.rps-dialog::backdrop {
 
   /* Fullscreen Mobile Duel Mode: collapse header, own 100dvh, zero page scroll */
   body.is-duel-active {
+    width: 100%;
+    max-width: 100vw;
     height: 100dvh;
     max-height: 100dvh;
     overflow: hidden;
@@ -5561,6 +5593,8 @@ dialog.rps-dialog::backdrop {
   }
 
   body.is-duel-active #screen-duel.active {
+    width: 100%;
+    max-width: 100vw;
     height: 100dvh;
     max-height: 100dvh;
     overflow: hidden;
@@ -5571,6 +5605,8 @@ dialog.rps-dialog::backdrop {
   .duel-layout {
     display: flex;
     flex-direction: column;
+    width: 100%;
+    max-width: 100vw;
     height: 100%;
     min-height: 0;
     padding: 0;
@@ -5721,14 +5757,14 @@ dialog.rps-dialog::backdrop {
   }
 
   .battlefield-area {
-    --side-w: calc(clamp(44px, 12.6vw, 64px) * var(--field-scale));
+    --side-w: calc(clamp(40px, 11.8vw, 62px) * var(--field-scale));
     --field-gap: clamp(4px, 0.85dvh, 8px);
     --zone-col-gap: clamp(5px, 1.5vw, 10px);
-    --slot-w: calc(clamp(40px, min(calc((100vw - 20px - (var(--side-w) * 2) - (var(--zone-col-gap) * 4) - (var(--field-gap) * 2)) / 5), calc((100dvh - 270px) / 5.6 * 59 / 86)), 68px) * var(--field-scale));
+    --slot-w: calc(clamp(34px, min(calc((100vw - 20px - (var(--side-w) * 2) - (var(--zone-col-gap) * 4) - (var(--field-gap) * 2)) / 5), calc((100dvh - 285px) / 6.1 * 59 / 86)), 64px) * var(--field-scale));
     --slot-h: calc(var(--slot-w) * 86 / 59);
     --mobile-dock-h: 120px;
     width: 100%;
-    max-width: 100%;
+    max-width: 100vw;
     overflow-x: clip;
     height: 100%;
     min-height: 0;
@@ -5765,7 +5801,7 @@ dialog.rps-dialog::backdrop {
 
   .hud-player-name {
     font-size: 0.78rem;
-    max-width: 72px;
+    max-width: clamp(110px, 34vw, 240px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -5817,7 +5853,7 @@ dialog.rps-dialog::backdrop {
   /* Guarantee >=44px touch targets on GY, Banished, Extra Deck in Portrait! */
   .opp-mmz-row,
   .self-mmz-row {
-    min-height: 92px;
+    min-height: 70px;
   }
 
   .dual-oct-col {
@@ -5828,12 +5864,13 @@ dialog.rps-dialog::backdrop {
     width: 100%;
     max-width: var(--side-w);
     min-height: 44px;
-    padding: 3px 4px;
+    padding: 3px 2px;
   }
 
   .oct-label {
-    font-size: 0.58rem;
-    letter-spacing: -0.02em;
+    font-size: 0.5rem;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
   }
 
   .oct-count {
@@ -5965,17 +6002,17 @@ dialog.rps-dialog::backdrop {
     display: none;
   }
 
-  /* Non-overlapping Chain Bar & Field-Pick Card Actions: floats ABOVE .player-bottom-dock! */
+  /* Non-overlapping Chain Bar & Field-Pick Card Actions: floats ABOVE .duel-command-rail & .player-bottom-dock! */
   .chain-prompt-bar {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
-    bottom: calc(var(--mobile-dock-h, 106px) + env(safe-area-inset-bottom, 0px) + 8px);
+    bottom: calc(var(--mobile-dock-h, 112px) + 56px + env(safe-area-inset-bottom, 0px));
     width: calc(100vw - 12px);
     max-width: 580px;
     max-height: 34dvh;
     padding: 8px 10px;
-    border-radius: var(--radius-md);
+    border-radius: 6px;
     z-index: var(--z-chain-bar);
   }
 
@@ -6020,14 +6057,14 @@ dialog.rps-dialog::backdrop {
     flex: 1 1 auto;
   }
 
-  /* Chain Stack Overlay top-left on mobile (never collides with Turn Orb or actions!) */
+  /* Chain Stack Overlay below Opp Deck/GY so it never covers Opp DECK */
   .chain-stack-overlay {
-    left: 6px;
+    left: 8px;
     right: auto;
-    top: 54px;
+    top: 146px;
     padding: 5px 4px;
     gap: 4px;
-    max-height: 44dvh;
+    max-height: 38dvh;
   }
 
   .chain-stack-item {
@@ -6124,7 +6161,7 @@ dialog.rps-dialog::backdrop {
 
 /* ==================== 17. COMPACT PHONE LOBBY & PORTRAIT REFINEMENTS (<= 639px) ==================== */
 @media (max-width: 639px) {
-  /* Clean 2x2 Header Nav Grid — eliminates orphaned full-width Lang pill! */
+  /* Clean 2x2 Header Nav Grid - eliminates orphaned full-width Lang pill! */
   .app-header {
     flex-direction: column;
     align-items: stretch;
@@ -7694,146 +7731,164 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container .pile-3d-base {
-    inset: -1px;
+    inset: -2px;
     border-radius: inherit;
-    background: rgba(2, 6, 16, 0.72);
-    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.85);
+    background: rgba(4, 3, 2, 0.84);
+    box-shadow:
+      0 10px 22px rgba(0, 0, 0, 0.92),
+      0 3px 8px rgba(0, 0, 0, 0.95);
     transform: translateZ(calc(var(--pile-z, 10px) * -1));
   }
 
-  /* Main Deck: bright crisp white/ivory layered card-edge striations */
+  /* Main Deck: layered antique parchment card-edge striations with grounded bottom ambient occlusion */
   body.duel-3d-enabled .playmat-container .self-deck-pile .pile-3d-front,
   body.duel-3d-enabled .playmat-container .self-deck-pile .pile-3d-back,
   body.duel-3d-enabled .playmat-container .opp-deck-pile .pile-3d-front,
   body.duel-3d-enabled .playmat-container .opp-deck-pile .pile-3d-back {
-    background: repeating-linear-gradient(
-      180deg,
-      #fcfbf7 0px,
-      #fcfbf7 2px,
-      #d6cab2 2px,
-      #d6cab2 3px,
-      #f2ede2 3px,
-      #f2ede2 5px,
-      #bfb197 5px,
-      #bfb197 6px
-    );
+    background:
+      linear-gradient(180deg, rgba(255, 245, 220, 0.16) 0%, rgba(0, 0, 0, 0.08) 48%, rgba(0, 0, 0, 0.56) 100%),
+      repeating-linear-gradient(
+        180deg,
+        #f7f1e3 0px,
+        #f7f1e3 1.5px,
+        #c5b494 1.5px,
+        #c5b494 2.5px,
+        #ebe2ce 2.5px,
+        #ebe2ce 4px,
+        #a39070 4px,
+        #a39070 5px
+      );
   }
 
   body.duel-3d-enabled .playmat-container .self-deck-pile .pile-3d-left,
   body.duel-3d-enabled .playmat-container .self-deck-pile .pile-3d-right,
   body.duel-3d-enabled .playmat-container .opp-deck-pile .pile-3d-left,
   body.duel-3d-enabled .playmat-container .opp-deck-pile .pile-3d-right {
-    background: repeating-linear-gradient(
-      90deg,
-      #fcfbf7 0px,
-      #fcfbf7 2px,
-      #d6cab2 2px,
-      #d6cab2 3px,
-      #f2ede2 3px,
-      #f2ede2 5px,
-      #bfb197 5px,
-      #bfb197 6px
-    );
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, rgba(255, 245, 220, 0.12) 55%, rgba(0, 0, 0, 0.25) 100%),
+      repeating-linear-gradient(
+        90deg,
+        #f7f1e3 0px,
+        #f7f1e3 1.5px,
+        #c5b494 1.5px,
+        #c5b494 2.5px,
+        #ebe2ce 2.5px,
+        #ebe2ce 4px,
+        #a39070 4px,
+        #a39070 5px
+      );
   }
 
-  /* Extra Deck: white-silver with subtle indigo/violet sheen */
+  /* Extra Deck: gilded bronze-ivory foil card-edge striations */
   body.duel-3d-enabled .playmat-container .extra-deck-slot .pile-3d-front,
   body.duel-3d-enabled .playmat-container .extra-deck-slot .pile-3d-back,
   body.duel-3d-enabled .playmat-container .opp-extra-pile .pile-3d-front,
   body.duel-3d-enabled .playmat-container .opp-extra-pile .pile-3d-back {
-    background: repeating-linear-gradient(
-      180deg,
-      #f8f7ff 0px,
-      #f8f7ff 2px,
-      #c4b5fd 2px,
-      #c4b5fd 3px,
-      #ede9fe 3px,
-      #ede9fe 5px,
-      #a78bfa 5px,
-      #a78bfa 6px
-    );
+    background:
+      linear-gradient(180deg, rgba(255, 232, 165, 0.2) 0%, rgba(0, 0, 0, 0.12) 48%, rgba(0, 0, 0, 0.62) 100%),
+      repeating-linear-gradient(
+        180deg,
+        #f3e4bc 0px,
+        #f3e4bc 1.5px,
+        #b88c3a 1.5px,
+        #b88c3a 2.5px,
+        #dfd0a6 2.5px,
+        #dfd0a6 4px,
+        #7d5c22 4px,
+        #7d5c22 5px
+      );
   }
 
   body.duel-3d-enabled .playmat-container .extra-deck-slot .pile-3d-left,
   body.duel-3d-enabled .playmat-container .extra-deck-slot .pile-3d-right,
   body.duel-3d-enabled .playmat-container .opp-extra-pile .pile-3d-left,
   body.duel-3d-enabled .playmat-container .opp-extra-pile .pile-3d-right {
-    background: repeating-linear-gradient(
-      90deg,
-      #f8f7ff 0px,
-      #f8f7ff 2px,
-      #c4b5fd 2px,
-      #c4b5fd 3px,
-      #ede9fe 3px,
-      #ede9fe 5px,
-      #a78bfa 5px,
-      #a78bfa 6px
-    );
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.48) 0%, rgba(255, 232, 165, 0.15) 55%, rgba(0, 0, 0, 0.28) 100%),
+      repeating-linear-gradient(
+        90deg,
+        #f3e4bc 0px,
+        #f3e4bc 1.5px,
+        #b88c3a 1.5px,
+        #b88c3a 2.5px,
+        #dfd0a6 2.5px,
+        #dfd0a6 4px,
+        #7d5c22 4px,
+        #7d5c22 5px
+      );
   }
 
-  /* Graveyard: cool ghost-white stacked edges */
+  /* Graveyard: weathered ash-stone ivory stacked edges */
   body.duel-3d-enabled .playmat-container .oct-zone-btn.gy-oct .pile-3d-front,
   body.duel-3d-enabled .playmat-container .oct-zone-btn.gy-oct .pile-3d-back {
-    background: repeating-linear-gradient(
-      180deg,
-      #f8fafc 0px,
-      #f8fafc 2px,
-      #cbd5e1 2px,
-      #cbd5e1 3px,
-      #e2e8f0 3px,
-      #e2e8f0 5px,
-      #94a3b8 5px,
-      #94a3b8 6px
-    );
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(0, 0, 0, 0.56) 100%),
+      repeating-linear-gradient(
+        180deg,
+        #e5e0d5 0px,
+        #e5e0d5 1.5px,
+        #9e9585 1.5px,
+        #9e9585 2.5px,
+        #cfc8ba 2.5px,
+        #cfc8ba 4px,
+        #70685b 4px,
+        #70685b 5px
+      );
   }
 
   body.duel-3d-enabled .playmat-container .oct-zone-btn.gy-oct .pile-3d-left,
   body.duel-3d-enabled .playmat-container .oct-zone-btn.gy-oct .pile-3d-right {
-    background: repeating-linear-gradient(
-      90deg,
-      #f8fafc 0px,
-      #f8fafc 2px,
-      #cbd5e1 2px,
-      #cbd5e1 3px,
-      #e2e8f0 3px,
-      #e2e8f0 5px,
-      #94a3b8 5px,
-      #94a3b8 6px
-    );
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(0, 0, 0, 0.3) 100%),
+      repeating-linear-gradient(
+        90deg,
+        #e5e0d5 0px,
+        #e5e0d5 1.5px,
+        #9e9585 1.5px,
+        #9e9585 2.5px,
+        #cfc8ba 2.5px,
+        #cfc8ba 4px,
+        #70685b 4px,
+        #70685b 5px
+      );
   }
 
-  /* Banished: crystalline cyan-white stacked edges */
+  /* Banished: burnished antique silver-slate stacked edges */
   body.duel-3d-enabled .playmat-container .oct-zone-btn:not(.gy-oct) .pile-3d-front,
   body.duel-3d-enabled .playmat-container .oct-zone-btn:not(.gy-oct) .pile-3d-back {
-    background: repeating-linear-gradient(
-      180deg,
-      #ecfeff 0px,
-      #ecfeff 2px,
-      #a5f3fc 2px,
-      #a5f3fc 3px,
-      #e0f2fe 3px,
-      #e0f2fe 5px,
-      #67e8f9 5px,
-      #67e8f9 6px
-    );
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.58) 100%),
+      repeating-linear-gradient(
+        180deg,
+        #e2e8f0 0px,
+        #e2e8f0 1.5px,
+        #8a96a8 1.5px,
+        #8a96a8 2.5px,
+        #cbd5e1 2.5px,
+        #cbd5e1 4px,
+        #5b6778 4px,
+        #5b6778 5px
+      );
   }
 
   body.duel-3d-enabled .playmat-container .oct-zone-btn:not(.gy-oct) .pile-3d-left,
   body.duel-3d-enabled .playmat-container .oct-zone-btn:not(.gy-oct) .pile-3d-right {
-    background: repeating-linear-gradient(
-      90deg,
-      #ecfeff 0px,
-      #ecfeff 2px,
-      #a5f3fc 2px,
-      #a5f3fc 3px,
-      #e0f2fe 3px,
-      #e0f2fe 5px,
-      #67e8f9 5px,
-      #67e8f9 6px
-    );
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, rgba(255, 255, 255, 0.1) 55%, rgba(0, 0, 0, 0.3) 100%),
+      repeating-linear-gradient(
+        90deg,
+        #e2e8f0 0px,
+        #e2e8f0 1.5px,
+        #8a96a8 1.5px,
+        #8a96a8 2.5px,
+        #cbd5e1 2.5px,
+        #cbd5e1 4px,
+        #5b6778 4px,
+        #5b6778 5px
+      );
   }
 
-  /* 3D Phase Orb Cylindrical Pedestal & Halo Ring */
+  /* 3D Phase Orb Forged Octagonal Bronze Plinth & Engraved Gold Rune Ring */
   body.duel-3d-enabled .playmat-container .phase-orb-stack {
     transform: translateZ(4px);
   }
@@ -7850,47 +7905,49 @@ dialog.rps-dialog::backdrop {
 
   body.duel-3d-enabled .playmat-container .orb-3d-wall {
     position: absolute;
-    inset: 2px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(15, 23, 42, 0.72) 40%, rgba(30, 58, 138, 0.85) 75%, rgba(245, 197, 66, 0.65) 100%);
-    border: 2px solid rgba(245, 197, 66, 0.58);
+    inset: 1px;
+    border-radius: 0;
+    clip-path: polygon(22% 0%, 78% 0%, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0% 78%, 0% 22%);
+    background: radial-gradient(circle, rgba(22, 17, 11, 0.92) 38%, rgba(76, 55, 22, 0.94) 76%, rgba(201, 151, 56, 0.85) 100%);
+    border: 2px solid rgba(212, 166, 68, 0.72);
     box-shadow:
-      0 3px 0 #1e293b,
-      0 6px 0 #0b1120,
-      0 10px 18px rgba(0, 0, 0, 0.82);
+      0 3px 0 #5c4319,
+      0 6px 0 #2c1f0c,
+      0 9px 0 #120d07,
+      0 14px 22px rgba(0, 0, 0, 0.9);
     transform: translateZ(2px);
     pointer-events: none;
   }
 
   body.duel-3d-enabled .playmat-container .orb-3d-ring {
     position: absolute;
-    inset: -6px;
+    inset: -7px;
     border-radius: 50%;
-    border: 1.5px solid rgba(56, 189, 248, 0.58);
+    border: 1.5px solid rgba(226, 184, 87, 0.62);
     box-shadow:
-      0 0 12px rgba(56, 189, 248, 0.42),
-      inset 0 0 8px rgba(56, 189, 248, 0.28);
-    transform: translateZ(8px);
+      0 0 10px rgba(201, 151, 56, 0.34),
+      inset 0 0 6px rgba(245, 197, 66, 0.24);
+    transform: translateZ(7px);
     pointer-events: none;
   }
 
   body.duel-3d-enabled .playmat-container .phase-orb {
-    transform: translateZ(14px) rotateX(-12deg);
+    transform: translateZ(15px) rotateX(-12deg);
     box-shadow:
-      0 2px 0 rgba(212, 162, 42, 0.75),
-      0 4px 0 #172544,
-      0 6px 0 #0d1529,
-      0 14px 22px rgba(0, 0, 0, 0.78),
-      inset 0 2px 4px rgba(255, 255, 255, 0.25);
+      0 2px 0 #b8872c,
+      0 4px 0 #4a3514,
+      0 7px 0 #1c1409,
+      0 15px 24px rgba(0, 0, 0, 0.86),
+      inset 0 2px 4px rgba(255, 232, 165, 0.34);
   }
 
   body.duel-3d-enabled .playmat-container .phase-orb.opp-turn-orb {
     box-shadow:
-      0 2px 0 rgba(244, 63, 94, 0.68),
-      0 4px 0 #2d101b,
-      0 6px 0 #16070d,
-      0 14px 22px rgba(0, 0, 0, 0.78),
-      inset 0 2px 4px rgba(255, 255, 255, 0.2);
+      0 2px 0 rgba(220, 38, 38, 0.78),
+      0 4px 0 #3f1018,
+      0 7px 0 #190609,
+      0 15px 24px rgba(0, 0, 0, 0.86),
+      inset 0 2px 4px rgba(255, 200, 200, 0.24);
   }
 
   /* Duel Links-Style Upright Volumetric Cutout Monster Stand-Up Holograms */
@@ -7902,19 +7959,21 @@ dialog.rps-dialog::backdrop {
   body.duel-3d-enabled .playmat-container .duel-card:not(.face-down):not(.set-own) .card-3d-standup-emitter {
     display: block;
     position: absolute;
-    inset: 8% 6%;
+    inset: 10% 7%;
     border-radius: 50%;
     transform: translateZ(3px);
     background:
       radial-gradient(
-        circle at 50% 54%,
-        rgba(0, 0, 0, 0.72) 0%,
-        color-mix(in srgb, var(--standup-accent, #f5c542) 34%, transparent) 46%,
-        transparent 74%
+        circle at 50% 56%,
+        rgba(4, 3, 2, 0.82) 0%,
+        rgba(8, 6, 4, 0.56) 34%,
+        color-mix(in srgb, var(--standup-accent, #d4a644) 36%, transparent) 58%,
+        transparent 76%
       );
+    border: 1px solid color-mix(in srgb, var(--standup-accent, #d4a644) 55%, transparent);
     box-shadow:
-      0 0 14px color-mix(in srgb, var(--standup-accent, #f5c542) 48%, transparent),
-      inset 0 0 8px color-mix(in srgb, var(--standup-accent, #f5c542) 42%, transparent);
+      0 0 12px color-mix(in srgb, var(--standup-accent, #d4a644) 38%, transparent),
+      inset 0 0 8px rgba(0, 0, 0, 0.75);
     pointer-events: none;
     z-index: 4;
     transition: opacity var(--dur-fast) var(--ease-out);
@@ -7928,9 +7987,9 @@ dialog.rps-dialog::backdrop {
     display: block;
     position: absolute;
     left: 50%;
-    bottom: 14%;
-    width: 146%;
-    transform: translateX(-50%) translateY(-10%) translateZ(28px) rotateX(calc(var(--board-rx, 22deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.55));
+    bottom: 4%;
+    width: min(122%, calc(var(--slot-w) + var(--zone-col-gap, 16px) - 10px));
+    transform: translateX(-50%) translateY(-2%) translateZ(26px) rotateX(calc(var(--board-rx, 22deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.55));
     transform-origin: center bottom;
     transform-style: preserve-3d;
     pointer-events: none;
@@ -7939,23 +7998,23 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.is-boss-card:not(.face-down):not(.set-own) .card-3d-standup-panel {
-    width: 162%;
+    width: min(128%, calc(var(--slot-w) + var(--zone-col-gap, 16px) - 8px));
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.def-position:not(.face-down):not(.set-own) .card-3d-standup-panel {
     top: 50%;
     left: 50%;
     bottom: auto;
-    transform: translate(-50%, -60%) translateZ(28px) rotate(90deg) rotateX(calc(var(--board-rx, 22deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.55)) scale(1.32);
+    transform: translate(-50%, -26%) translateZ(24px) rotate(90deg) rotateX(calc(var(--board-rx, 22deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.55)) scale(0.96);
     transform-origin: center bottom;
   }
 
   body.duel-3d-enabled .playmat-container .duel-card:not(.face-down):not(.set-own):hover .card-3d-standup-panel {
-    transform: translateX(-50%) translateY(-10%) translateZ(42px) rotateX(calc(var(--board-rx, 22deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.55)) scale(1.09);
+    transform: translateX(-50%) translateY(-5%) translateZ(36px) rotateX(calc(var(--board-rx, 22deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.55)) scale(1.03);
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.def-position:not(.face-down):not(.set-own):hover .card-3d-standup-panel {
-    transform: translate(-50%, -60%) translateZ(42px) rotate(90deg) rotateX(calc(var(--board-rx, 22deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.55)) scale(1.4);
+    transform: translate(-50%, -28%) translateZ(34px) rotate(90deg) rotateX(calc(var(--board-rx, 22deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.55)) scale(1.0);
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.cmds-pinned .card-3d-standup-panel {
@@ -7981,17 +8040,17 @@ dialog.rps-dialog::backdrop {
     position: absolute;
     left: 50%;
     bottom: 6px;
-    width: 82%;
-    height: 78%;
+    width: 78%;
+    height: 74%;
     transform: translateX(-50%) translateZ(-18px);
-    clip-path: polygon(18% 100%, 82% 100%, 100% 0%, 0% 0%);
+    clip-path: polygon(22% 100%, 78% 100%, 98% 0%, 2% 0%);
     background: linear-gradient(
       to top,
-      color-mix(in srgb, var(--standup-accent, #f5c542) 48%, transparent) 0%,
-      color-mix(in srgb, var(--standup-accent, #f5c542) 14%, transparent) 55%,
+      color-mix(in srgb, var(--standup-accent, #e2b857) 36%, transparent) 0%,
+      color-mix(in srgb, var(--standup-accent, #e2b857) 10%, transparent) 52%,
       transparent 100%
     );
-    opacity: 0.42;
+    opacity: 0.3;
     pointer-events: none;
   }
 
@@ -7999,28 +8058,28 @@ dialog.rps-dialog::backdrop {
     position: absolute;
     left: 50%;
     bottom: 0;
-    width: 84%;
-    height: 22px;
+    width: 82%;
+    height: 20px;
     transform: translateX(-50%) translateZ(-10px) rotateX(74deg);
     border-radius: 50%;
     background: radial-gradient(
       circle,
-      color-mix(in srgb, var(--standup-accent, #f5c542) 64%, transparent) 0%,
-      color-mix(in srgb, var(--standup-accent, #f5c542) 26%, transparent) 58%,
+      rgba(6, 5, 4, 0.78) 0%,
+      color-mix(in srgb, var(--standup-accent, #e2b857) 42%, transparent) 56%,
       transparent 78%
     );
-    border: 1.8px solid color-mix(in srgb, var(--standup-accent, #f5c542) 84%, #ffffff);
+    border: 1.5px solid color-mix(in srgb, var(--standup-accent, #e2b857) 85%, #fef08a);
     box-shadow:
-      0 0 16px color-mix(in srgb, var(--standup-accent, #f5c542) 72%, transparent),
-      inset 0 0 10px color-mix(in srgb, var(--standup-accent, #f5c542) 45%, transparent);
+      0 0 12px color-mix(in srgb, var(--standup-accent, #e2b857) 58%, transparent),
+      inset 0 0 6px rgba(254, 240, 138, 0.36);
     pointer-events: none;
   }
 
   .duel-card.is-boss-card .card-3d-standup-base {
     border-color: var(--gold-bright);
     box-shadow:
-      0 0 22px color-mix(in srgb, var(--standup-accent, #f5c542) 88%, transparent),
-      0 0 10px rgba(255, 255, 255, 0.65);
+      0 0 18px color-mix(in srgb, var(--standup-accent, #f5c542) 76%, transparent),
+      0 0 8px rgba(255, 244, 196, 0.55);
   }
 
   .card-3d-standup-figure {
@@ -8043,35 +8102,35 @@ dialog.rps-dialog::backdrop {
   }
 
   .card-3d-standup-depth-back {
-    transform: translate3d(0, 3px, -14px) scale(1.03);
-    opacity: 0.52;
+    transform: translate3d(0, 5px, -18px) scale(1.04);
+    opacity: 0.62;
     filter:
-      brightness(0.24)
-      contrast(1.2)
-      drop-shadow(0 0 8px var(--standup-accent, #f5c542));
+      brightness(0.12)
+      contrast(1.3)
+      drop-shadow(0 8px 12px rgba(0, 0, 0, 0.96));
   }
 
   .card-3d-standup-depth-mid {
-    transform: translate3d(0, 1.5px, -7px) scale(1.015);
-    opacity: 0.72;
+    transform: translate3d(0, 2.5px, -9px) scale(1.02);
+    opacity: 0.78;
     filter:
-      brightness(0.55)
+      brightness(0.45)
       saturate(1.25)
-      drop-shadow(0 0 5px var(--standup-accent, #f5c542));
+      drop-shadow(0 0 5px color-mix(in srgb, var(--standup-accent, #e2b857) 80%, transparent));
   }
 
   .card-3d-standup-art {
     position: relative;
     width: 100%;
-    max-height: 158px;
+    max-height: clamp(74px, calc(var(--slot-h) * 1.1), 124px);
     aspect-ratio: 1 / 1;
     object-fit: contain;
     display: block;
     pointer-events: none;
-    transform: translateZ(6px);
+    transform: translateZ(10px);
     filter:
-      drop-shadow(0 0 8px var(--standup-accent, #f5c542))
-      drop-shadow(0 12px 16px rgba(0, 0, 0, 0.82));
+      drop-shadow(0 0 6px color-mix(in srgb, var(--standup-accent, #e2b857) 82%, #fef08a))
+      drop-shadow(0 18px 22px rgba(0, 0, 0, 0.94));
     transition: opacity var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
   }
 
@@ -8084,11 +8143,11 @@ dialog.rps-dialog::backdrop {
   }
 
   .duel-card.is-boss-card .card-3d-standup-art {
-    max-height: 178px;
+    max-height: clamp(82px, calc(var(--slot-h) * 1.2), 138px);
     filter:
-      drop-shadow(0 0 12px var(--standup-accent, #f5c542))
-      drop-shadow(0 0 5px rgba(255, 255, 255, 0.82))
-      drop-shadow(0 14px 18px rgba(0, 0, 0, 0.88));
+      drop-shadow(0 0 10px color-mix(in srgb, var(--standup-accent, #f5c542) 92%, #fef08a))
+      drop-shadow(0 0 4px rgba(255, 245, 200, 0.84))
+      drop-shadow(0 20px 26px rgba(0, 0, 0, 0.96));
   }
 
   .card-3d-standup-badge-row {
@@ -8100,14 +8159,15 @@ dialog.rps-dialog::backdrop {
     gap: 4px;
     max-width: 120%;
     margin-top: -8px;
-    padding: 2px 7px;
-    border-radius: 999px;
-    transform: translateZ(26px);
-    background: linear-gradient(90deg, rgba(6, 10, 20, 0.96), rgba(15, 23, 42, 0.94));
-    border: 1.2px solid color-mix(in srgb, var(--standup-accent, #f5c542) 82%, #ffffff);
+    padding: 2px 10px;
+    border-radius: 0;
+    clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%);
+    transform: translateZ(28px);
+    background: linear-gradient(180deg, #2a2012 0%, #15100a 56%, #0c0906 100%);
+    border: 1.2px solid color-mix(in srgb, var(--standup-accent, #e2b857) 84%, #fef08a);
     box-shadow:
-      0 6px 14px rgba(0, 0, 0, 0.85),
-      0 0 12px color-mix(in srgb, var(--standup-accent, #f5c542) 55%, transparent);
+      0 6px 14px rgba(0, 0, 0, 0.9),
+      inset 0 1px 0 rgba(255, 232, 165, 0.34);
     pointer-events: none;
   }
 
@@ -8285,8 +8345,10 @@ dialog.rps-dialog::backdrop {
 
   body.duel-3d-enabled .playmat-container .duel-card {
     box-shadow:
-      0 16px 22px -6px rgba(0, 0, 0, 0.78),
-      0 4px 10px rgba(0, 0, 0, 0.55);
+      0 2px 0 #7c5f24,
+      0 4px 0 #2e220d,
+      0 18px 24px -6px rgba(0, 0, 0, 0.88),
+      0 5px 12px rgba(0, 0, 0, 0.65);
   }
 
   body.duel-3d-enabled .playmat-container .duel-card .card-mini-art-frame {
@@ -8444,17 +8506,17 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container .duel-card:not(.face-down):not(.set-own) .card-3d-standup-panel {
-    width: 116%;
-    bottom: 12%;
-    transform: translateX(-50%) translateY(-8%) translateZ(18px) rotateX(calc(var(--board-rx, 10deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.45)) scale(1.02);
+    width: min(106%, calc(var(--slot-w) + var(--zone-col-gap, 6px) - 4px));
+    bottom: 4%;
+    transform: translateX(-50%) translateY(-2%) translateZ(16px) rotateX(calc(var(--board-rx, 10deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.45)) scale(1);
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.is-boss-card:not(.face-down):not(.set-own) .card-3d-standup-panel {
-    width: 126%;
+    width: min(112%, calc(var(--slot-w) + var(--zone-col-gap, 6px) - 2px));
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.def-position:not(.face-down):not(.set-own) .card-3d-standup-panel {
-    transform: translate(-50%, -56%) translateZ(18px) rotate(90deg) rotateX(calc(var(--board-rx, 10deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.45)) scale(1.16);
+    transform: translate(-50%, -32%) translateZ(16px) rotate(90deg) rotateX(calc(var(--board-rx, 10deg) * -1)) rotateY(calc(var(--board-ry, 0deg) * -0.45)) scale(0.96);
   }
 
   body.duel-3d-enabled .playmat-container .card-3d-standup-depth-back {
@@ -8466,11 +8528,11 @@ dialog.rps-dialog::backdrop {
   }
 
   body.duel-3d-enabled .playmat-container .card-3d-standup-art {
-    max-height: 86px;
+    max-height: 62px;
   }
 
   body.duel-3d-enabled .playmat-container .duel-card.is-boss-card .card-3d-standup-art {
-    max-height: 98px;
+    max-height: 70px;
   }
 
   body.duel-3d-enabled .playmat-container .card-3d-standup-badge-row {
@@ -8920,6 +8982,1872 @@ dialog.rps-dialog::backdrop {
     font-size: 0.5rem;
     padding: 1px 5px;
     top: -8px;
+  }
+}
+
+/* ==================== DIEGETIC MASTER DUEL TCG CRAFT LAYER ==================== */
+body {
+  background-color: #080706;
+  background-image:
+    linear-gradient(180deg, rgba(10, 8, 6, 0.34) 0%, rgba(9, 8, 7, 0.54) 55%, rgba(6, 5, 5, 0.82) 100%),
+    url('/assets/textures/sanctuary_lobby_bg.webp');
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+.app-header {
+  background-color: #0d0b09;
+  background-image:
+    linear-gradient(180deg, rgba(28, 22, 15, 0.78) 0%, rgba(11, 9, 8, 0.92) 100%),
+    url('/assets/textures/duel_hud_plate.webp');
+  background-size: auto, 100% 100%;
+  border-bottom: 2px solid #c99738;
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 228, 150, 0.35),
+    0 10px 28px rgba(0, 0, 0, 0.86);
+}
+
+.app-header::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -2px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #d4a644 25%, #fef0b0 50%, #d4a644 75%, transparent);
+  pointer-events: none;
+}
+
+.app-header .nav-btn {
+  border-radius: 0;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+  border: 1.5px solid #b58932;
+  background: linear-gradient(180deg, #2b2318 0%, #17130e 52%, #0c0a08 100%);
+  color: #f3e6c4;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 165, 0.32),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.85);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  padding: 8px 14px;
+}
+
+.app-header .nav-btn.accent-ai {
+  border-color: #d4a644;
+  background: linear-gradient(180deg, #3e2e16 0%, #20180d 55%, #100c07 100%);
+  color: #fde68a;
+}
+
+/* Forged Metallic Duel-Plate Buttons & Selectors (replaces plastic web buttons) */
+.btn-primary {
+  border-radius: 0;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  background: linear-gradient(180deg, #3a2d1b 0%, #211a10 58%, #110d08 100%);
+  border: 1.5px solid #c99738;
+  color: #f8efd8;
+  font-family: var(--font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 165, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.82);
+}
+
+.btn-secondary,
+.btn-mini,
+.btn-outline,
+.mp-tab {
+  border-radius: 0;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  background: linear-gradient(180deg, #252019 0%, #14110e 100%);
+  border: 1px solid rgba(196, 148, 56, 0.56);
+  color: #ede0c0;
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 165, 0.16),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.78);
+}
+
+.mp-tab.active {
+  background: linear-gradient(180deg, #352917 0%, #1b150c 100%);
+  border-color: #d4a644;
+  color: #f8dc81;
+}
+
+.deck-count-pill {
+  border-radius: 0;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  background: linear-gradient(180deg, #251f16 0%, #13100c 100%);
+  border: 1px solid rgba(201, 151, 56, 0.58);
+  color: #f3d27a;
+  font-family: var(--font-num);
+  padding: 5px 10px;
+}
+
+.status-dot-live {
+  background-color: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+}
+
+.btn-gold {
+  border-radius: 0;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  background: linear-gradient(180deg, #d8ae4e 0%, #a47624 58%, #704d14 100%);
+  border: 1.5px solid #e7c978;
+  color: #120d06;
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 195, 0.45),
+    inset 0 -2px 0 rgba(36, 22, 4, 0.78);
+}
+
+.solo-diff-btn,
+.playmat-option-btn {
+  border-radius: 0;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  border: 1.5px solid rgba(181, 137, 50, 0.48);
+  background: linear-gradient(180deg, #211c16 0%, #12100d 100%);
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.solo-diff-btn.active {
+  border-color: #d4a644;
+  background: linear-gradient(180deg, #571d26 0%, #2c0d13 100%);
+  color: #fde68a;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 150, 0.3);
+}
+
+.playmat-option-btn.active {
+  border-color: #f0c965;
+  background: linear-gradient(180deg, #3a2d18 0%, #1a150c 100%);
+  color: #fef08a;
+}
+
+.deck-choice-thumb {
+  width: 46px;
+  height: 64px;
+  padding: 2px;
+  border-radius: 1px;
+  border: 1px solid #c99738;
+  background: linear-gradient(145deg, #c99738 0%, #4e3814 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.72);
+}
+
+.qr-box {
+  background: #e7dcc2;
+  border: 2px solid #c99738;
+  border-radius: 2px;
+  padding: 5px;
+  box-shadow:
+    inset 0 0 0 1px rgba(74, 52, 16, 0.45),
+    0 6px 16px rgba(0, 0, 0, 0.75);
+}
+
+/* Engraved Game-Launcher Section Headings & Recessed Stone Inputs */
+.panel-title {
+  color: #f3d27a;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(201, 151, 56, 0.45);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.deck-search-input,
+#input-player-name,
+#input-room-code,
+#select-ai-deck {
+  border-radius: 2px;
+  border: 1px solid rgba(181, 137, 50, 0.48);
+  background: linear-gradient(180deg, #0b0908 0%, #14110e 100%);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+/* Fullscreen Diegetic Duel Arena on Desktop: hide web navbar during active duel */
+@media (min-width: 1024px) and (min-height: 541px) {
+  body.is-duel-active .app-header {
+    display: none;
+  }
+
+  body.is-duel-active .duel-layout {
+    height: 100dvh;
+    padding: 8px 10px;
+  }
+}
+
+.logo-emblem {
+  border-radius: 2px;
+  border: 1.5px solid #fde68a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.72);
+}
+
+.deck-select-panel,
+.mode-card,
+.lobby-playmat-box,
+.inspector-sidebar,
+.player-hud,
+.duel-command-rail,
+.player-bottom-dock {
+  border-radius: 2px;
+  border: 1.5px solid rgba(201, 151, 56, 0.56);
+  background-color: #100d0a;
+  background-image:
+    linear-gradient(180deg, rgba(24, 19, 14, 0.82) 0%, rgba(11, 9, 8, 0.9) 100%),
+    url('/assets/textures/obsidian_stone_tile.webp');
+  background-size: auto, 256px 256px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 150, 0.22),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.86),
+    0 12px 30px rgba(0, 0, 0, 0.74);
+}
+
+/* Sculpted Duelist Crest & Recessed Bronze LP Meter */
+.avatar-circle {
+  border-radius: 0;
+  clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%);
+  border: 2px solid #d4a644;
+  background: linear-gradient(180deg, #691926 0%, #310a12 100%);
+  color: #fde68a;
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 150, 0.35);
+}
+
+.lp-meter-track {
+  border-radius: 1px;
+  border: 1px solid rgba(201, 151, 56, 0.55);
+  background: #0a0807;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9);
+  height: 8px;
+}
+
+.lp-meter-fill {
+  border-radius: 0;
+  background: linear-gradient(90deg, #b8872c 0%, #f5c542 72%, #fef08a 100%);
+}
+
+.opp-lp-track .lp-meter-fill {
+  background: linear-gradient(90deg, #991b1b 0%, #dc2626 65%, #f59e0b 100%);
+}
+
+.player-hud.opponent-hud {
+  border-color: rgba(201, 151, 56, 0.68);
+  border-left: 3px solid #dc2626;
+  background-image:
+    linear-gradient(90deg, rgba(96, 20, 32, 0.56) 0%, rgba(18, 14, 11, 0.68) 40%, rgba(10, 9, 8, 0.82) 100%),
+    url('/assets/textures/duel_hud_plate.webp');
+  background-size: auto, 100% 100%;
+}
+
+.player-bottom-dock {
+  border-color: rgba(201, 151, 56, 0.68);
+  border-left: 3px solid #d4a644;
+  background-image:
+    linear-gradient(90deg, rgba(48, 36, 16, 0.52) 0%, rgba(18, 14, 11, 0.72) 38%, rgba(10, 9, 8, 0.84) 100%),
+    url('/assets/textures/duel_hud_plate.webp');
+  background-size: auto, 100% 100%;
+  padding: 8px 14px;
+}
+
+.duel-command-rail {
+  border-color: rgba(201, 151, 56, 0.55);
+  background-image:
+    linear-gradient(180deg, rgba(22, 18, 13, 0.62) 0%, rgba(10, 8, 7, 0.82) 100%),
+    url('/assets/textures/duel_hud_plate.webp');
+  background-size: auto, 100% 100%;
+}
+
+/* Forged Bronze Astrolabe Turn Medallion (replaces bright blue web pill) */
+.phase-orb {
+  border-radius: 0;
+  clip-path: polygon(22% 0%, 78% 0%, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0% 78%, 0% 22%);
+  background: radial-gradient(circle at 35% 30%, #4b391a 0%, #241b0f 55%, #110d08 100%);
+  border: 2px solid #e2b857;
+  box-shadow:
+    inset 0 0 0 2px rgba(201, 151, 56, 0.32),
+    0 6px 16px rgba(0, 0, 0, 0.85);
+}
+
+.phase-orb.opp-turn-orb {
+  background: radial-gradient(circle at 35% 30%, #6b1b24 0%, #340c13 55%, #16070a 100%);
+  border-color: #f87171;
+}
+
+.mobile-icon-btn {
+  border-radius: 0;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  border: 1.5px solid #c99738;
+  background: linear-gradient(180deg, #2b2318 0%, #13100c 100%);
+  color: #f8dc81;
+}
+
+.lan-urls-list .open-room-host {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid #c99738;
+  background: linear-gradient(180deg, #1d1812 0%, #0d0b09 100%);
+  color: #f8dc81;
+  font-family: var(--font-num);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 165, 0.16);
+}
+
+.deck-choice-card {
+  border-radius: 2px;
+  border: 1px solid rgba(201, 151, 56, 0.36);
+  background: linear-gradient(180deg, rgba(28, 23, 17, 0.9) 0%, rgba(13, 11, 9, 0.96) 100%);
+}
+
+.deck-choice-card.selected {
+  border-color: #e2b857;
+  background: linear-gradient(180deg, rgba(54, 42, 22, 0.92) 0%, rgba(20, 16, 11, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 150, 0.38),
+    inset 0 0 0 1px rgba(201, 151, 56, 0.44),
+    0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+/* Sculpted Selected Deck Showcase Plaque */
+.selected-deck-summary {
+  border-radius: 2px;
+  border: 1.5px solid rgba(201, 151, 56, 0.6);
+  background:
+    linear-gradient(135deg, rgba(44, 34, 18, 0.88) 0%, rgba(16, 13, 10, 0.96) 55%, rgba(10, 8, 7, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 150, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.82);
+  padding: 12px 14px;
+}
+
+.deck-showcase-plaque {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.deck-showcase-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.deck-showcase-art-frame {
+  width: 60px;
+  height: 78px;
+  flex-shrink: 0;
+  padding: 2px;
+  border: 1.5px solid #d4a644;
+  background: #0a0908;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
+}
+
+.deck-showcase-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.deck-showcase-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.deck-showcase-crest {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f8dc81;
+  background: rgba(201, 151, 56, 0.18);
+  border: 1px solid rgba(201, 151, 56, 0.52);
+  padding: 1px 6px;
+  margin-bottom: 4px;
+}
+
+.deck-choice-badge,
+.deck-search-input,
+.btn-gold,
+.btn-primary,
+.btn-secondary,
+.btn-mini,
+.btn-outline,
+.duel-command-rail button,
+.mobile-icon-btn {
+  border-radius: 2px;
+}
+
+.duel-command-rail button {
+  border-radius: 0;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  border: 1px solid rgba(181, 137, 50, 0.5);
+  background: linear-gradient(180deg, #252019 0%, #12100d 100%);
+  color: #f2e5c8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 165, 0.18),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.82);
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
+}
+
+.duel-command-rail #btn-end-turn {
+  background: linear-gradient(180deg, #e8bf59 0%, #b8872c 62%, #855e18 100%);
+  border: 1.5px solid #fef08a;
+  color: #090c14;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.duel-command-rail #btn-battle-phase {
+  background: linear-gradient(180deg, #9f1239 0%, #6b0c25 100%);
+  border: 1.5px solid #fda4af;
+  color: #fff1f2;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.inspector-pane {
+  padding: 12px 14px;
+}
+
+/* Unified Sanctuary Duel Arena Backdrop (eliminates flat navy void around 3D board & mobile playmat) */
+#screen-duel,
+.duel-layout,
+.battlefield-area {
+  background-color: transparent;
+}
+
+body.is-duel-active {
+  background-image:
+    radial-gradient(ellipse 90% 80% at 50% 48%, rgba(16, 12, 9, 0.48) 0%, rgba(8, 6, 5, 0.86) 100%),
+    url('/assets/textures/sanctuary_lobby_bg.webp');
+  background-size: cover;
+  background-position: center;
+}
+
+/* Sculpted Left Card Inspector & Top Bar Medals (eliminates all Bootstrap/SaaS blue & green pills) */
+.inspector-header-bar {
+  background: linear-gradient(180deg, #1f1912 0%, #110e0a 100%);
+  border-bottom: 1.5px solid rgba(201, 151, 56, 0.48);
+}
+
+.inspector-tabs {
+  background: #0d0a08;
+  border: 1px solid rgba(201, 151, 56, 0.42);
+  border-radius: 0;
+  padding: 2px;
+}
+
+.insp-tab {
+  border-radius: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c2b49a;
+  background: transparent;
+}
+
+.insp-tab.active {
+  background: linear-gradient(180deg, #3c2e17 0%, #1f170c 100%);
+  color: #f8dc81;
+  border: 1px solid rgba(212, 166, 68, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 165, 0.28);
+}
+
+.inspected-title-th {
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #f8dc81;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+.inspected-sub-badge {
+  color: #d9b86c;
+  font-family: var(--font-num);
+  letter-spacing: 0.04em;
+}
+
+.stat-chip {
+  border-radius: 0;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+  background: linear-gradient(180deg, #241d14 0%, #130f0a 100%);
+  border: 1px solid rgba(201, 151, 56, 0.52);
+  color: #f1e4c6;
+  padding: 3px 9px;
+}
+
+.stat-chip.stat-atk {
+  border-color: #d4a644;
+  color: #f8dc81;
+}
+
+.stat-chip.stat-def {
+  border-color: rgba(196, 164, 110, 0.58);
+  color: #e4d4b0;
+}
+
+.inspected-status-box {
+  border-radius: 1px;
+  background: linear-gradient(180deg, rgba(36, 28, 16, 0.92) 0%, rgba(16, 13, 9, 0.96) 100%);
+  border: 1px solid rgba(201, 151, 56, 0.48);
+  border-left: 3px solid #d4a644;
+  padding: 9px 11px;
+}
+
+.inspected-status-box.is-ready {
+  background: linear-gradient(180deg, rgba(38, 32, 16, 0.92) 0%, rgba(17, 14, 9, 0.96) 100%);
+  border-color: rgba(212, 166, 68, 0.65);
+  border-left: 3px solid #f5c542;
+  color: #f8dc81;
+}
+
+.inspected-desc-box,
+.inspected-card-desc,
+.inspected-effect-box {
+  border-radius: 1px;
+  background: linear-gradient(180deg, rgba(22, 18, 13, 0.94) 0%, rgba(12, 10, 8, 0.98) 100%);
+  border: 1px solid rgba(201, 151, 56, 0.44);
+  border-left: 3px solid #d4a644;
+  padding: 12px 14px;
+  color: #efe6d5;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.62;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+.inspected-desc-head {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e8c366;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(201, 151, 56, 0.3);
+}
+
+/* Top Opponent HUD & Bottom Player Dock: eliminate blue rounded pills & cyan LP text */
+.turn-elapsed-pill,
+.zone-pill-btn,
+.zone-pill-static {
+  border-radius: 0;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  background: linear-gradient(180deg, #251e15 0%, #120f0b 100%);
+  border: 1px solid rgba(201, 151, 56, 0.52);
+  color: #efe2c4;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.self-hud-summary .hud-player-name {
+  color: #f3e4c2;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.self-hud-summary .lp-label,
+#self-lp-value {
+  color: #f8dc81;
+  font-family: var(--font-num);
+  font-weight: 800;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+#self-lp-fill,
+.self-hud-summary .lp-meter-fill {
+  background: linear-gradient(90deg, #b8872c 0%, #f5c542 72%, #fef08a 100%);
+}
+
+/* Forged Bronze Chain Stack & Prompt Overlays (replaces bright cyan rounded box) */
+.chain-stack-overlay {
+  border-radius: 2px;
+  border: 1.5px solid #d4a644;
+  background: linear-gradient(180deg, rgba(26, 20, 13, 0.96) 0%, rgba(12, 10, 8, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 165, 0.25),
+    0 10px 26px rgba(0, 0, 0, 0.85);
+}
+
+.chain-stack-header {
+  color: #f8dc81;
+  border-bottom: 1px solid rgba(201, 151, 56, 0.4);
+}
+
+/* Legends of Runeterra x Master Duel x Duel Links Lobby Sanctuary Stage & Tactile Deck Cases */
+.app-header {
+  max-width: 1220px;
+  margin: 10px auto 0;
+  padding: 8px 14px;
+  border: none;
+  border-bottom: 1.5px solid rgba(212, 166, 68, 0.55);
+  background: linear-gradient(90deg, rgba(16, 12, 9, 0.82) 0%, rgba(18, 14, 10, 0.46) 50%, rgba(16, 12, 9, 0.82) 100%);
+  box-shadow: none;
+  clip-path: none;
+}
+
+.app-header .nav-btn {
+  border: 1px solid rgba(201, 151, 56, 0.52);
+  background: linear-gradient(180deg, rgba(38, 30, 20, 0.88) 0%, rgba(16, 13, 10, 0.92) 100%);
+  color: #eedeb9;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  padding: 7px 12px;
+}
+
+#screen-lobby.active {
+  padding-top: 12px;
+}
+
+body:not(.is-duel-active) {
+  background-image:
+    linear-gradient(180deg, rgba(10, 8, 6, 0.14) 0%, rgba(9, 7, 6, 0.36) 55%, rgba(6, 5, 5, 0.76) 100%),
+    url('/assets/textures/sanctuary_lobby_bg.webp');
+}
+
+.lobby-grid {
+  max-width: 1220px;
+  margin: 0 auto;
+  gap: 24px;
+}
+
+.panel-title {
+  color: #f6d984;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 6px 12px;
+  margin-bottom: 8px;
+  background: linear-gradient(90deg, rgba(201, 151, 56, 0.24) 0%, rgba(201, 151, 56, 0.04) 68%, transparent 100%);
+  border-left: 3px solid #e2b857;
+  border-bottom: 1px solid rgba(201, 151, 56, 0.42);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92);
+}
+
+/* Carved Stone & Brass Recessed Inputs (replaces Bootstrap input boxes) */
+.deck-search-input,
+#input-player-name,
+#input-room-code,
+#select-ai-deck {
+  border-radius: 0;
+  border: 1px solid rgba(201, 151, 56, 0.38);
+  border-bottom: 1.5px solid #c99738;
+  background: linear-gradient(180deg, rgba(12, 10, 8, 0.92) 0%, rgba(20, 16, 12, 0.95) 100%);
+  color: #f3e6c8;
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.88);
+}
+
+/* Master Duel / Duel Links 3-Column Illustrated Deck Case Vault */
+.deck-cards-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 304px;
+  padding: 2px 4px 4px 2px;
+}
+
+.solo-arena-banner {
+  position: relative;
+  height: 184px;
+  margin-bottom: 14px;
+  border: 2px solid #d4a644;
+  background-color: #14100b;
+  background-image:
+    linear-gradient(180deg, rgba(14, 10, 7, 0.08) 0%, rgba(10, 8, 6, 0.72) 100%),
+    url('/assets/textures/sanctuary_playmat.webp');
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 10px 14px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 228, 150, 0.28),
+    0 8px 22px rgba(0, 0, 0, 0.78);
+}
+
+.lobby-mode-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.lobby-mode-header-row .panel-title {
+  margin-bottom: 0;
+  flex: 1;
+}
+
+.lobby-mode-tabs {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.lobby-mode-tab {
+  border-radius: 0;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  border: 1px solid rgba(201, 151, 56, 0.45);
+  background: linear-gradient(180deg, #241d14 0%, #130f0a 100%);
+  color: #cabca0;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 6px 11px;
+  cursor: pointer;
+}
+
+.lobby-mode-tab.active {
+  border-color: #f0c965;
+  background: linear-gradient(180deg, #4f3a1a 0%, #261b0c 100%);
+  color: #fde68a;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 165, 0.35);
+}
+
+.lobby-mode-pane:not(.active) {
+  display: none;
+}
+
+.logo-subtitle {
+  display: none;
+}
+
+/* ==================== FULL-BLEED LEGENDS OF RUNETERRA x MASTER DUEL TITLE SCREEN (DESKTOP >= 1024px) ==================== */
+.lor-title-stage,
+.lor-drawer-topbar {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  body:not(.is-duel-active) .app-header {
+    display: none;
+  }
+
+  body:not(.is-duel-active) {
+    background-image:
+      radial-gradient(ellipse 80% 70% at 54% 46%, rgba(10, 8, 6, 0.04) 0%, rgba(7, 5, 4, 0.56) 100%),
+      url('/assets/textures/sanctuary_lobby_bg.webp');
+    background-position: center center;
+    overflow: hidden;
+  }
+
+  #screen-lobby.active {
+    position: relative;
+    height: 100dvh;
+    width: 100vw;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .lor-title-stage {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+  }
+
+  /* Slim Forged-Bronze Left Vertical Rail (Legends of Runeterra Style) */
+  .lor-left-rail {
+    width: 96px;
+    height: 100%;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 18px 10px 16px;
+    background:
+      linear-gradient(180deg, rgba(24, 18, 12, 0.92) 0%, rgba(11, 9, 7, 0.96) 100%),
+      url('/assets/textures/duel_hud_plate.webp');
+    background-size: auto, 100% 100%;
+    border-right: 2px solid #c99738;
+    box-shadow:
+      inset -1px 0 0 rgba(255, 228, 150, 0.25),
+      8px 0 28px rgba(0, 0, 0, 0.85);
+    z-index: 20;
+  }
+
+  .lor-rail-crest {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 10px;
+    display: grid;
+    place-items: center;
+    clip-path: polygon(22% 0%, 78% 0%, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0% 78%, 0% 22%);
+    background: radial-gradient(circle at 35% 30%, #63491b 0%, #261b0c 68%, #100c07 100%);
+    border: 2px solid #e7c268;
+    color: #fae084;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85);
+  }
+
+  .lor-rail-btn {
+    width: 100%;
+    padding: 10px 6px;
+    border-radius: 0;
+    border: 1px solid rgba(201, 151, 56, 0.24);
+    border-left: 2px solid transparent;
+    background: linear-gradient(180deg, rgba(30, 23, 15, 0.65) 0%, rgba(14, 11, 8, 0.78) 100%);
+    color: #cbbba0;
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  }
+
+  .lor-rail-btn:hover {
+    color: #fae084;
+    border-color: rgba(212, 166, 68, 0.65);
+  }
+
+  .lor-rail-btn.active {
+    color: #fef0b0;
+    border-color: #d4a644;
+    border-left: 3px solid #fae084;
+    background: linear-gradient(90deg, rgba(164, 118, 36, 0.34) 0%, rgba(28, 21, 13, 0.9) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 232, 165, 0.28);
+  }
+
+  .lor-rail-divider {
+    width: 72%;
+    height: 1px;
+    margin: 6px 0;
+    background: linear-gradient(90deg, transparent, rgba(212, 166, 68, 0.65), transparent);
+  }
+
+  .lor-rail-lang {
+    margin-top: auto;
+  }
+
+  /* Full-Bleed Hero Stage (Unobstructed Temple Sanctuary Architecture) */
+  .lor-hero-canvas {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 46px 56px 44px;
+    position: relative;
+  }
+
+  .lor-hero-emblem-block {
+    align-self: center;
+    text-align: center;
+    padding: 14px 36px 16px;
+    background: radial-gradient(ellipse 85% 90% at 50% 50%, rgba(14, 10, 7, 0.76) 0%, rgba(10, 8, 6, 0) 100%);
+  }
+
+  .lor-hero-kicker {
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.28em;
+    color: #e5be62;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    margin-bottom: 6px;
+  }
+
+  .lor-hero-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 3.1rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #f7eed6;
+    text-shadow:
+      0 4px 18px rgba(0, 0, 0, 0.96),
+      0 1px 0 #5c4319;
+  }
+
+  .lor-hero-title span {
+    color: #f4cc6a;
+  }
+
+  .lor-hero-bottom-dock {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  /* Floating Foil Ace Card Pedestal (Bottom-Left) */
+  .lor-ace-pedestal {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 18px 10px 10px;
+    border-radius: 0;
+    clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+    border: 1.5px solid #d4a644;
+    background:
+      linear-gradient(135deg, rgba(34, 26, 16, 0.9) 0%, rgba(13, 10, 8, 0.94) 100%),
+      url('/assets/textures/obsidian_stone_tile.webp');
+    box-shadow:
+      inset 0 1px 0 rgba(255, 232, 165, 0.34),
+      0 14px 34px rgba(0, 0, 0, 0.88);
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .lor-ace-art-wrap {
+    width: 70px;
+    height: 98px;
+    padding: 2px;
+    border: 1.5px solid #f0c965;
+    background: #0c0907;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.85);
+    flex-shrink: 0;
+  }
+
+  .lor-ace-art {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .lor-ace-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .lor-ace-badge {
+    align-self: flex-start;
+    font-family: var(--font-display);
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #f6d984;
+    background: rgba(201, 151, 56, 0.2);
+    border: 1px solid rgba(212, 166, 68, 0.56);
+    padding: 1px 7px;
+  }
+
+  .lor-ace-name {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #f7eed6;
+    letter-spacing: 0.04em;
+  }
+
+  .lor-ace-hint {
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #d4a644;
+  }
+
+  /* Forged Brass Primary ENTER DUEL Medallion (Bottom-Right) */
+  .lor-play-cluster {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
+  .lor-play-medallion {
+    min-width: 268px;
+    padding: 16px 34px;
+    border-radius: 0;
+    clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+    border: 2px solid #f6dc88;
+    background:
+      linear-gradient(180deg, rgba(226, 180, 74, 0.92) 0%, rgba(162, 114, 30, 0.96) 58%, rgba(108, 72, 16, 0.98) 100%),
+      url('/assets/textures/duel_hud_plate.webp');
+    background-size: auto, 100% 100%;
+    color: #140e06;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow:
+      inset 0 2px 0 rgba(255, 248, 214, 0.65),
+      inset 0 -3px 0 rgba(48, 28, 4, 0.85),
+      0 12px 32px rgba(0, 0, 0, 0.9);
+  }
+
+  .lor-sub-actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .lor-sub-plate {
+    padding: 8px 18px;
+    border-radius: 0;
+    clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+    border: 1px solid rgba(212, 166, 68, 0.65);
+    background: linear-gradient(180deg, rgba(32, 24, 15, 0.9) 0%, rgba(14, 11, 8, 0.95) 100%);
+    color: #f0e2c2;
+    font-family: var(--font-display);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.82);
+  }
+
+  /* Slide-Over Drawers for Deck Vault & Sanctuary Modes (hidden on landing; opened on rail click) */
+  #screen-lobby:not([data-lor-drawer="decks"]):not([data-lor-drawer="multiplayer"]):not([data-lor-drawer="arena"]) .lobby-grid {
+    display: none;
+  }
+
+  #screen-lobby[data-lor-drawer="decks"] .lobby-grid,
+  #screen-lobby[data-lor-drawer="multiplayer"] .lobby-grid,
+  #screen-lobby[data-lor-drawer="arena"] .lobby-grid {
+    position: fixed;
+    top: 22px;
+    bottom: 22px;
+    left: 118px;
+    right: 28px;
+    z-index: 30;
+    display: block;
+    max-width: 980px;
+    margin: 0;
+    overflow-y: auto;
+  }
+
+  #screen-lobby[data-lor-drawer="decks"] .mode-select-panel {
+    display: none;
+  }
+
+  #screen-lobby[data-lor-drawer="multiplayer"] .deck-select-panel,
+  #screen-lobby[data-lor-drawer="arena"] .deck-select-panel {
+    display: none;
+  }
+
+  .lor-drawer-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(212, 166, 68, 0.45);
+  }
+
+  .lor-drawer-label {
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: #f6d984;
+  }
+
+  .lor-drawer-close {
+    padding: 5px 12px;
+    border-radius: 0;
+    clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+    border: 1px solid rgba(212, 166, 68, 0.65);
+    background: linear-gradient(180deg, #2c2215 0%, #14100b 100%);
+    color: #f3e4c2;
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+}
+
+/* ==================== MASTER DUEL DECK EDITOR MODAL ==================== */
+dialog.deck-editor-dialog {
+  width: min(1380px, 96vw);
+  height: min(860px, 92dvh);
+  max-width: 96vw;
+  max-height: 92dvh;
+  padding: 0;
+  border: 2px solid #d4a644;
+  border-radius: 2px;
+  background: #100d0a;
+  color: #f3e6c8;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.92);
+}
+
+dialog.deck-editor-dialog::backdrop {
+  background: rgba(5, 4, 3, 0.82);
+}
+
+.de-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.de-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: linear-gradient(180deg, #251d13 0%, #120e0a 100%);
+  border-bottom: 1.5px solid #c99738;
+  flex-wrap: wrap;
+}
+
+.de-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 240px;
+}
+
+.de-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f6d984;
+  white-space: nowrap;
+}
+
+.de-name-input {
+  flex: 1;
+  max-width: 320px;
+  padding: 6px 10px;
+  border: 1px solid rgba(201, 151, 56, 0.55);
+  background: #0b0907;
+  color: #f7eed6;
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.de-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deck-editor-status {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #e6c675;
+}
+
+.deck-editor-status.is-error {
+  color: #fda4af;
+}
+
+.deck-editor-status.is-warn {
+  color: #fde047;
+}
+
+.de-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 0;
+}
+
+.de-col {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.de-inspector-col {
+  border-right: 1px solid rgba(201, 151, 56, 0.35);
+  background: rgba(14, 11, 8, 0.96);
+  gap: 8px;
+}
+
+.de-deck-col {
+  border-right: 1px solid rgba(201, 151, 56, 0.35);
+  background: rgba(18, 14, 10, 0.92);
+}
+
+.de-catalog-col {
+  background: rgba(13, 10, 8, 0.96);
+}
+
+.de-insp-art-frame {
+  width: 148px;
+  height: 214px;
+  margin: 0 auto;
+  border: 1.5px solid #d4a644;
+  background: #0a0806;
+  padding: 2px;
+}
+
+.de-insp-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.de-insp-name {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #f8dc81;
+  text-align: center;
+}
+
+.de-insp-meta,
+.de-insp-stats {
+  font-size: 0.74rem;
+  color: #d6c5a3;
+  text-align: center;
+}
+
+.de-insp-stats {
+  font-family: var(--font-num);
+  font-weight: 800;
+  color: #f3e6c8;
+}
+
+.de-insp-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.de-insp-desc {
+  font-size: 0.78rem;
+  line-height: 1.52;
+  color: #e6dac2;
+  padding: 8px 10px;
+  border: 1px solid rgba(201, 151, 56, 0.35);
+  border-left: 3px solid #d4a644;
+  background: #0c0a08;
+}
+
+.de-inspector-empty,
+.de-empty-zone {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #a99b82;
+}
+
+.de-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  background: linear-gradient(90deg, rgba(201, 151, 56, 0.2) 0%, transparent 100%);
+  border-left: 3px solid #d4a644;
+}
+
+.de-extra-bar {
+  margin-top: 14px;
+}
+
+.de-section-count {
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f8dc81;
+}
+
+.de-section-count.is-warn {
+  color: #fca5a5;
+}
+
+.de-section-hint {
+  font-size: 0.7rem;
+  color: #b4a58a;
+}
+
+.de-deck-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+.de-card-tile,
+.de-catalog-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(201, 151, 56, 0.42);
+  background: #0d0a08;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.de-card-tile.is-cover {
+  border-color: #f8dc81;
+  box-shadow: 0 0 0 1px #f8dc81;
+}
+
+.de-card-img,
+.de-catalog-img {
+  width: 100%;
+  aspect-ratio: 59 / 86;
+  object-fit: cover;
+  display: block;
+}
+
+.de-count-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 1px 5px;
+  background: rgba(10, 8, 6, 0.9);
+  border: 1px solid #d4a644;
+  color: #fae084;
+  font-family: var(--font-num);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.de-cover-tag {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 1px 4px;
+  background: #b8872c;
+  color: #0e0a05;
+  font-family: var(--font-display);
+  font-size: 0.56rem;
+  font-weight: 900;
+}
+
+.de-tile-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid rgba(201, 151, 56, 0.3);
+}
+
+.de-tile-btn {
+  padding: 2px 0;
+  border: none;
+  background: #1b150e;
+  color: #f6d984;
+  font-weight: 800;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.de-tile-btn:hover:not(:disabled) {
+  background: #3a2b14;
+}
+
+.de-tile-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.de-tile-name {
+  padding: 2px 4px;
+  font-size: 0.62rem;
+  color: #e6dac2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #0a0806;
+}
+
+.de-catalog-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.de-catalog-search {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(201, 151, 56, 0.55);
+  background: #0a0806;
+  color: #f7eed6;
+  font-size: 0.84rem;
+}
+
+.de-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.de-filter-btn {
+  padding: 4px 8px;
+  border: 1px solid rgba(201, 151, 56, 0.42);
+  background: #1a140e;
+  color: #d6c5a3;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.de-filter-btn.active {
+  border-color: #f0c965;
+  background: #473416;
+  color: #fde68a;
+}
+
+.de-catalog-count {
+  margin-left: auto;
+  font-size: 0.7rem;
+  color: #b4a58a;
+}
+
+.de-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.de-catalog-add-btn {
+  position: absolute;
+  bottom: 22px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #f6dc88;
+  background: linear-gradient(180deg, #d8ae4e 0%, #8e6318 100%);
+  color: #120d06;
+  font-weight: 900;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.de-catalog-add-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 960px) {
+  .de-workspace {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .de-inspector-col {
+    display: none;
+  }
+}
+
+.solo-arena-crest {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #f8dc81;
+  background: rgba(14, 11, 8, 0.86);
+  border: 1px solid rgba(212, 166, 68, 0.65);
+  padding: 2px 8px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.lan-share-details {
+  margin: 6px 0 8px;
+  border: 1px solid rgba(201, 151, 56, 0.42);
+  background: rgba(15, 12, 9, 0.76);
+}
+
+.lan-share-summary {
+  cursor: pointer;
+  padding: 7px 10px;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e6c675;
+  list-style: none;
+}
+
+.lan-share-summary::-webkit-details-marker {
+  display: none;
+}
+
+.lan-share-details[open] .lan-share-summary {
+  border-bottom: 1px solid rgba(201, 151, 56, 0.34);
+}
+
+.lan-share-details .lan-info-box {
+  margin: 0;
+  border: none;
+  background: transparent;
+}
+
+.deck-choice-card {
+  padding: 6px;
+  border-radius: 1px;
+  border: 1.5px solid rgba(201, 151, 56, 0.46);
+  background: linear-gradient(180deg, rgba(32, 25, 17, 0.9) 0%, rgba(14, 11, 9, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 150, 0.22),
+    0 4px 12px rgba(0, 0, 0, 0.72);
+}
+
+.deck-choice-card.selected {
+  border-color: #f0c965;
+  background: linear-gradient(180deg, rgba(64, 48, 22, 0.94) 0%, rgba(22, 17, 11, 0.98) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(254, 240, 138, 0.45),
+    0 6px 18px rgba(0, 0, 0, 0.82);
+}
+
+.deck-choice-top {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.deck-choice-thumb {
+  width: 100%;
+  height: 82px;
+  object-fit: cover;
+  object-position: center 22%;
+  padding: 0;
+  border: 1px solid #c99738;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.65);
+}
+
+.deck-choice-info {
+  gap: 3px;
+}
+
+.deck-choice-badge {
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border: 1px solid rgba(212, 166, 68, 0.45);
+  background: rgba(201, 151, 56, 0.14);
+  color: #f3d27a;
+}
+
+.deck-choice-title {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f7eed6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.deck-choice-diff {
+  display: none;
+}
+
+.deck-card-delete-btn {
+  top: 8px;
+  right: 8px;
+  background: rgba(12, 10, 8, 0.82);
+  border: 1px solid rgba(201, 151, 56, 0.5);
+  border-radius: 1px;
+}
+
+#btn-start-solo.btn-gold {
+  padding: 11px 22px;
+  font-size: 0.92rem;
+  letter-spacing: 0.1em;
+  border: 2px solid #f6dc88;
+  background: linear-gradient(180deg, #e5ba56 0%, #ad7b24 56%, #744e12 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 214, 0.65),
+    inset 0 -3px 0 rgba(42, 24, 4, 0.82),
+    0 6px 20px rgba(0, 0, 0, 0.82);
+}
+
+@media (max-width: 767px) {
+  .deck-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.selected-deck-summary {
+  margin-top: 8px;
+  padding: 10px 12px;
+}
+
+.selected-deck-summary .summary-actions-row,
+.deck-showcase-plaque .summary-actions-row,
+.deck-showcase-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.selected-deck-summary .btn-mini,
+.selected-deck-summary button {
+  padding: 5px 9px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.deck-select-panel,
+.mode-select-panel .mode-card,
+.lobby-playmat-box {
+  background-image:
+    linear-gradient(180deg, rgba(22, 17, 13, 0.74) 0%, rgba(11, 9, 8, 0.86) 100%),
+    url('/assets/textures/obsidian_stone_tile.webp');
+  border: 1.5px solid rgba(212, 166, 68, 0.62);
+}
+
+.mode-card.featured-solo {
+  border-color: #d4a644;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 165, 0.28),
+    inset 0 0 0 1px rgba(201, 151, 56, 0.28),
+    0 12px 30px rgba(0, 0, 0, 0.78);
+}
+
+/* Physical Playmat Sanctuary Stone, Engraved Gold Corner-Bracket Card Slots & Phase Console */
+.playmat-container {
+  border-radius: 3px;
+  border: 2px solid #c99738;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 228, 150, 0.24),
+    0 14px 36px rgba(0, 0, 0, 0.88);
+}
+
+.playmat-container.playmat-ruins {
+  --playmat-art: url('/assets/textures/sanctuary_playmat.webp');
+}
+
+.playmat-container::before {
+  background:
+    radial-gradient(ellipse 76% 64% at 50% 50%, rgba(255, 220, 140, 0.04) 0%, transparent 66%),
+    radial-gradient(ellipse 100% 96% at 50% 50%, transparent 56%, rgba(6, 5, 4, 0.44) 100%);
+}
+
+.zone-slot,
+.emz-slot,
+.card-zone-box {
+  border-radius: 2px;
+  background-color: rgba(10, 8, 7, 0.4);
+  background-image: url('/assets/textures/card_slot_plate.webp');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  border: 1px solid rgba(201, 151, 56, 0.26);
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.78),
+    0 1px 4px rgba(0, 0, 0, 0.48);
+}
+
+.zone-slot:empty::before,
+.emz-slot:empty::before,
+.card-zone-box:empty::before {
+  color: rgba(246, 224, 168, 0.9);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
+}
+
+#phase-steps-bar.phase-steps {
+  border-radius: 0;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  border: 1.5px solid #d4a644;
+  background-color: #13100c;
+  background-image: linear-gradient(180deg, rgba(38, 30, 18, 0.96) 0%, rgba(14, 11, 8, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 165, 0.34),
+    0 6px 20px rgba(0, 0, 0, 0.9);
+}
+
+#phase-steps-bar .phase-badge {
+  border-radius: 1px;
+  color: #dfd3b8;
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+}
+
+#phase-steps-bar .phase-badge.active {
+  background: linear-gradient(180deg, #fae084 0%, #c99738 65%, #9a6f20 100%);
+  color: #0d0a06;
+  border: 1.5px solid #fef08a;
+  font-weight: 900;
+  font-size: 0.9rem;
+  letter-spacing: 0.09em;
+  padding: 0 14px;
+  min-height: 34px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -2px 0 rgba(56, 36, 6, 0.72),
+    0 2px 10px rgba(201, 151, 56, 0.45);
+}
+
+#phase-steps-bar .phase-badge[data-phase="BP"].active {
+  background: linear-gradient(180deg, #e11d48 0%, #881337 100%);
+  color: #ffffff;
+  border-color: #fda4af;
+}
+
+/* Crisp 1px card edges without muddy outer glow */
+.self-hand-container .hand-card-item {
+  border-radius: 2px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.78);
+}
+
+/* Mobile Portrait (<= 767px): fit ALL duel command rail controls cleanly inside 390px + crisp non-overlapping zone labels */
+@media (max-width: 767px) {
+  .player-hud.opponent-hud {
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    border-bottom: 2px solid #d4a644;
+    padding: 5px 8px;
+    background-image:
+      linear-gradient(90deg, rgba(84, 16, 26, 0.34) 0%, rgba(18, 14, 11, 0.4) 45%, rgba(12, 10, 8, 0.52) 100%),
+      url('/assets/textures/duel_hud_plate.webp');
+    background-size: auto, 100% 100%;
+  }
+
+  .player-bottom-dock {
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    border-top: 2px solid #d4a644;
+  }
+
+  .self-hud-summary .hud-player-name,
+  #self-name {
+    color: #f3e4c2;
+  }
+
+  .battlefield-area {
+    --slot-h: clamp(66px, 11.4dvh, 92px);
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .playmat-container {
+    margin: 2px 0;
+  }
+
+  .playmat-container .five-zones-grid {
+    gap: 4px;
+  }
+
+  #phase-steps-bar .phase-badge.active {
+    background-image:
+      linear-gradient(180deg, rgba(236, 194, 88, 0.88) 0%, rgba(176, 128, 38, 0.94) 100%),
+      url('/assets/textures/duel_hud_plate.webp');
+    background-size: auto, 100% 100%;
+  }
+
+  .zone-slot:empty::before,
+  .emz-slot:empty::before,
+  .card-zone-box:empty::before {
+    font-size: 0.42rem;
+    letter-spacing: 0;
+    line-height: 1.05;
+    padding: 0 1px;
+    color: rgba(235, 210, 150, 0.64);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .duel-command-rail {
+    padding: 3px 4px;
+    gap: 2px;
+    justify-content: space-between;
+    overflow-x: hidden;
+  }
+
+  .duel-command-rail .rail-group-left,
+  .duel-command-rail .rail-group-right,
+  .duel-command-rail .rail-left,
+  .duel-command-rail .rail-right {
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .duel-command-rail .btn-chain-toggle,
+  .duel-command-rail .btn-mobile-zoom,
+  .duel-command-rail .btn-phase,
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-mode,
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-zoom,
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-reset {
+    min-height: 38px;
+    padding: 4px 5px;
+    font-size: 0.62rem;
+    gap: 2px;
+    white-space: nowrap;
+  }
+
+  .duel-command-rail .btn-chain-toggle .ui-icon,
+  .duel-command-rail .btn-phase .ui-icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  body.duel-3d-enabled .duel-command-rail .btn-board-camera-zoom,
+  .duel-command-rail .btn-mobile-zoom {
+    min-width: 26px;
+    padding: 4px 4px;
+  }
+
+  .duel-command-rail .btn-board-camera-mode .btn-label,
+  .duel-command-rail .btn-mobile-zoom .btn-label {
+    display: none;
   }
 }
 

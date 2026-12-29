@@ -23,6 +23,7 @@ import {
 } from '/src/cards/index.js';
 import { validateCardSchema } from '/src/cards/schema.js';
 import { buildYdkeUrl } from '/src/cards/ydke.js';
+import { createDeckEditorController } from './deckEditor.js';
 import { DuelEngine } from '/src/engine/DuelEngine.js';
 import { EffectResolver } from '/src/engine/EffectResolver.js';
 import { SummonManager } from '/src/engine/SummonManager.js';
@@ -36,6 +37,7 @@ import {
   getCardBackSvgUrl
 } from '/js/cardArt.js';
 import { analyzeBoardLethalAttacks, evaluateAttackLethality, isBattleEventLethal } from '/js/lethalAttack.js';
+import { buildQrSvgMarkup } from '/js/qrSvg.js';
 import {
   PLAYMATS,
   getSavedPlaymat,
@@ -413,6 +415,57 @@ function setupDialogs() {
       if (dlg?.open) dlg.close();
     });
   });
+
+  // Lobby Game-Client Mode Switcher (Solo Duel / Duel Room / Arena)
+  const modeTabs = document.querySelectorAll('.lobby-mode-tab');
+  const modePanes = document.querySelectorAll('.lobby-mode-pane');
+  const activateLobbyMode = (targetMode) => {
+    modeTabs.forEach((btn) => {
+      const isCurrent = btn.getAttribute('data-lobby-mode') === targetMode;
+      btn.classList.toggle('active', isCurrent);
+      btn.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+    });
+    modePanes.forEach((pane) => {
+      pane.classList.toggle('active', pane.getAttribute('data-lobby-pane') === targetMode);
+    });
+  };
+  modeTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      activateLobbyMode(tab.getAttribute('data-lobby-mode'));
+    });
+  });
+
+  // Full-Bleed LoR Title Screen Rail & Drawer Controller
+  const lobbyScreen = document.getElementById('screen-lobby');
+  const setLorDrawer = (drawer) => {
+    if (!lobbyScreen) return;
+    lobbyScreen.dataset.lorDrawer = drawer || 'home';
+    document.querySelectorAll('.lor-rail-btn[data-lor-drawer]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-lor-drawer') === (drawer || 'home'));
+    });
+    if (drawer === 'multiplayer') activateLobbyMode('multiplayer');
+    else if (drawer === 'arena') activateLobbyMode('arena');
+  };
+  document.querySelectorAll('[data-lor-drawer]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-lor-drawer') || 'home';
+      const current = lobbyScreen?.dataset.lorDrawer || 'home';
+      setLorDrawer(current === target && target !== 'home' ? 'home' : target);
+    });
+  });
+  document.querySelectorAll('[data-lor-close-drawer]').forEach((btn) => {
+    btn.addEventListener('click', () => setLorDrawer('home'));
+  });
+  document.getElementById('btn-lor-change-deck')?.addEventListener('click', () => setLorDrawer('decks'));
+  document.getElementById('btn-lor-play-now')?.addEventListener('click', () => {
+    document.getElementById('btn-start-solo')?.click();
+  });
+  document.querySelectorAll('[data-lor-proxy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const proxyId = btn.getAttribute('data-lor-proxy');
+      document.getElementById(proxyId)?.click();
+    });
+  });
 }
 
 function showToast(message) {
@@ -423,6 +476,21 @@ function showToast(message) {
   container.appendChild(item);
   setTimeout(() => item.remove(), 3500);
 }
+
+const deckEditorController = createDeckEditorController({
+  getLang: () => appState.lang,
+  showToast: (msg) => showToast(msg),
+  onDeckSaved: (savedDeck) => {
+    if (!savedDeck?.id) return;
+    appState.selectedDeckId = savedDeck.id;
+    appState.deckCategory = 'all';
+    appState.deckSearch = '';
+    const searchEl = document.getElementById('input-deck-search');
+    if (searchEl) searchEl.value = '';
+    renderDeckSelector();
+    populateAiDeckDropdown();
+  }
+});
 
 function switchScreen(screenId) {
   const isDuel = screenId === 'screen-duel';
@@ -573,7 +641,10 @@ function saveHiddenPresetDeckIds(idSet) {
 
 function getVisibleDecks() {
   const hiddenIds = getHiddenPresetDeckIds();
-  return getAllDecks().filter((d) => d.isCustomYdk || !hiddenIds.has(d.id));
+  const visible = getAllDecks().filter((d) => d.isCustomYdk || !hiddenIds.has(d.id));
+  const presetDecks = visible.filter((d) => !d.isCustomYdk);
+  const customDecks = visible.filter((d) => d.isCustomYdk);
+  return [...presetDecks, ...customDecks];
 }
 
 async function deleteDeckById(deck) {
@@ -604,7 +675,7 @@ async function deleteDeckById(deck) {
   }
   renderDeckSelector();
   populateAiDeckDropdown();
-  showToast(`🗑️ ลบเด็ค "${label}" แล้ว`, 'info');
+  showToast(`ลบเด็ค "${label}" แล้ว`, 'info');
 }
 
 function renderDeckSelector() {
@@ -653,19 +724,20 @@ function renderDeckSelector() {
   }
 
   const frag = document.createDocumentFragment();
-  filteredDecks.forEach((deck) => {
+  filteredDecks.forEach((deck, idx) => {
     const coverCard = getCardById(deck.coverCardId);
     const cardEl = document.createElement('div');
     const title = getDeckDisplayTitle(deck, lang);
     const isSelected = deck.id === appState.selectedDeckId;
     const delTitle = lang === 'en' ? `Delete deck ${title}` : `ลบเด็ค ${title}`;
+    const thumbLoading = idx < 12 ? 'eager' : 'lazy';
     cardEl.className = `deck-choice-card ${isSelected ? 'selected' : ''}`;
     cardEl.dataset.deckId = deck.id;
     cardEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
     cardEl.innerHTML = `
       <button type="button" class="deck-card-delete-btn" title="${escapeHtml(delTitle)}" aria-label="${escapeHtml(delTitle)}">${iconSvg('trash')}</button>
       <div class="deck-choice-top">
-        <img class="deck-choice-thumb" src="${getCardArtUrl(coverCard)}" alt="${escapeHtml(deck.name)}" loading="lazy" decoding="async" />
+        <img class="deck-choice-thumb" src="${getCardArtUrl(coverCard)}" alt="${escapeHtml(deck.name)}" loading="${thumbLoading}" decoding="async" />
         <div class="deck-choice-info">
           <span class="deck-choice-badge">${escapeHtml(deck.badge)}</span>
           <div class="deck-choice-title">${escapeHtml(title)}</div>
@@ -741,7 +813,7 @@ async function copyDeckToClipboard(deck) {
   const { text, mainCount, extraCount } = buildYdkTextFromDeck(deck);
   await copyTextToClipboard(
     text,
-    `📋 คัดลอก YDK ของ "${deck.name}" ลง Clipboard แล้ว (Main ${mainCount} / Extra ${extraCount})`
+    `คัดลอก YDK ของ "${deck.name}" ลง Clipboard แล้ว (Main ${mainCount} / Extra ${extraCount})`
   );
 }
 
@@ -778,7 +850,7 @@ async function copyDeckYdkeToClipboard(deck) {
   const { url, mainCount, extraCount } = buildYdkeFromDeck(deck);
   await copyTextToClipboard(
     url,
-    `🔗 คัดลอก YDKE ของ "${deck.name}" ลง Clipboard แล้ว (Main ${mainCount} / Extra ${extraCount})`
+    `คัดลอก YDKE ของ "${deck.name}" ลง Clipboard แล้ว (Main ${mainCount} / Extra ${extraCount})`
   );
 }
 
@@ -790,18 +862,36 @@ function renderSelectedDeckSummary() {
   const lang = appState.lang;
   const title = getDeckDisplayTitle(deck, lang);
   const summary = getDeckDisplaySummary(deck, lang);
-  const guide = getDeckDisplayGuide(deck, lang);
+  const coverCard = getCardById(deck.coverCardId);
+  const coverUrl = getCardArtUrl(coverCard);
 
   const quickbarDeckEl = document.getElementById('mobile-quickbar-deck-name');
   if (quickbarDeckEl) quickbarDeckEl.textContent = title;
 
+  const heroArt = document.getElementById('lor-hero-deck-art');
+  if (heroArt) {
+    heroArt.src = coverUrl;
+    heroArt.alt = title;
+  }
+  const heroBadge = document.getElementById('lor-hero-deck-badge');
+  if (heroBadge) heroBadge.textContent = deck.badge || deck.mdmTier || 'DECK';
+  const heroName = document.getElementById('lor-hero-deck-name');
+  if (heroName) heroName.textContent = title;
+
   summaryEl.innerHTML = `
-    <div class="summary-header">
-      <div>
-        <h3>${escapeHtml(title)}</h3>
-        <p class="deck-summary-desc">${escapeHtml(summary)}</p>
+    <div class="summary-header deck-showcase-plaque">
+      <div class="deck-showcase-main">
+        <div class="deck-showcase-art-frame">
+          <img class="deck-showcase-art" src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}" decoding="async" />
+        </div>
+        <div class="deck-showcase-copy">
+          <span class="deck-showcase-crest">${escapeHtml(deck.badge || deck.mdmTier || 'DECK')}</span>
+          <h3>${escapeHtml(title)}</h3>
+          <p class="deck-summary-desc">${escapeHtml(summary)}</p>
+        </div>
       </div>
       <div class="deck-summary-actions">
+        <button type="button" class="btn-gold btn-sm" id="btn-edit-selected-deck" title="${lang === 'en' ? 'Open Master Duel Deck Editor to add or remove any card' : 'เปิด Deck Editor เพื่อเพิ่มหรือลบการ์ดได้ทุกใบ'}">${lang === 'en' ? 'Edit Deck' : 'แก้ไขเด็ค'}</button>
         <button type="button" class="btn-outline" id="btn-copy-selected-ydk" title="${lang === 'en' ? 'Copy deck as YDK to clipboard' : 'คัดลอกเด็คนี้เป็นโค้ด YDK ลง Clipboard'}">Copy YDK</button>
         <button type="button" class="btn-outline" id="btn-copy-selected-ydke" title="${lang === 'en' ? 'Copy deck as YDKE link to clipboard' : 'คัดลอกเด็คนี้เป็นลิงก์ YDKE (ydke://...) ลง Clipboard'}">Copy YDKE</button>
         <button type="button" class="btn-outline" id="btn-inspect-selected-deck">${iconSvg('inspect')}<span class="btn-label">${escapeHtml(stripLeadingEmoji(t(lang, 'inspectDeckBtn')))}</span></button>
@@ -809,7 +899,16 @@ function renderSelectedDeckSummary() {
       </div>
     </div>
   `;
+  const showcaseImg = summaryEl.querySelector('.deck-showcase-art');
+  if (showcaseImg) {
+    showcaseImg.addEventListener('error', () => {
+      showcaseImg.src = generateProceduralCardSvg(coverCard);
+    }, { once: true });
+  }
 
+  document.getElementById('btn-edit-selected-deck')?.addEventListener('click', () => {
+    deckEditorController.open(deck);
+  });
   document.getElementById('btn-copy-selected-ydk')?.addEventListener('click', () => {
     copyDeckToClipboard(deck);
   });
@@ -891,8 +990,9 @@ function renderMetaSyncStatus() {
     return;
   }
   const lang = appState.lang;
+  const prefixKey = latestMetaSyncStatus.nextSyncAt ? 'metaSyncWeeklyPrefix' : 'metaSyncSnapshotPrefix';
   const parts = [
-    t(lang, 'metaSyncWeeklyPrefix'),
+    t(lang, prefixKey),
     `${t(lang, 'metaSyncUpdatedLabel')}: ${formatMetaSyncDate(latestMetaSyncStatus.syncedAt, lang)}`
   ];
   if (latestMetaSyncStatus.nextSyncAt) {
@@ -938,7 +1038,7 @@ function applyServerMetaDecks(payload) {
     }
     if (syncedAt) localStorage.setItem(META_DECKS_SEEN_KEY, syncedAt);
   } catch {
-    // localStorage unavailable (private mode) — the toast is optional.
+    // localStorage unavailable (private mode) - the toast is optional.
   }
 }
 
@@ -983,8 +1083,8 @@ async function fetchNetworkAndCustomCards() {
         appState.primaryShareUrl = publicUrl;
         if (lanLabelEl) {
           lanLabelEl.textContent = appState.lang === 'en'
-            ? '🌍 Public / Cross-Wi-Fi Server URL:'
-            : '🌍 ลิงก์เข้าเล่นข้าม Wi-Fi / 4G (Public URL):';
+            ? 'Public / Cross-Wi-Fi Server URL:'
+            : 'ลิงก์เข้าเล่นข้าม Wi-Fi / 4G (Public URL):';
         }
         if (lanHintEl) {
           lanHintEl.textContent = appState.lang === 'en'
@@ -1004,13 +1104,7 @@ async function fetchNetworkAndCustomCards() {
           urlListEl.appendChild(row);
         }
         if (qrBox) {
-          qrBox.innerHTML = '';
-          const qrImg = document.createElement('img');
-          qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(publicUrl)}`;
-          qrImg.alt = 'QR Code';
-          qrImg.loading = 'lazy';
-          qrImg.decoding = 'async';
-          qrBox.appendChild(qrImg);
+          qrBox.innerHTML = buildQrSvgMarkup(publicUrl, { size: 112, label: 'Share URL QR Code' });
         }
       } else if (info.ips && info.ips.length > 0) {
         const primaryUrl = info.ips[0].url;
@@ -1023,7 +1117,7 @@ async function fetchNetworkAndCustomCards() {
         if (lanHintEl) {
           lanHintEl.textContent = appState.lang === 'en'
             ? 'Same Wi-Fi / Hotspot only. For Cross-Wi-Fi, switch to Mode 2 (P2P Online) or use a public HTTPS tunnel.'
-            : 'ใช้ได้เฉพาะ Wi-Fi / Hotspot เดียวกัน — หากอยู่คนละ Wi-Fi ให้ใช้ Mode 2 (P2P Online) หรือรันผ่าน Public HTTPS Tunnel';
+            : 'ใช้ได้เฉพาะ Wi-Fi / Hotspot เดียวกัน - หากอยู่คนละ Wi-Fi ให้ใช้ Mode 2 (P2P Online) หรือรันผ่าน Public HTTPS Tunnel';
         }
         if (urlListEl) {
           urlListEl.innerHTML = '';
@@ -1041,18 +1135,15 @@ async function fetchNetworkAndCustomCards() {
           });
         }
         if (qrBox) {
-          qrBox.innerHTML = '';
-          const qrImg = document.createElement('img');
-          qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(primaryUrl)}`;
-          qrImg.alt = 'QR Code';
-          qrImg.loading = 'lazy';
-          qrImg.decoding = 'async';
-          qrBox.appendChild(qrImg);
+          qrBox.innerHTML = buildQrSvgMarkup(primaryUrl, { size: 112, label: 'LAN Share QR Code' });
         }
       } else {
         const localUrl = window.location.origin;
         appState.primaryShareUrl = localUrl;
         if (urlListEl) urlListEl.textContent = localUrl;
+        if (qrBox) {
+          qrBox.innerHTML = buildQrSvgMarkup(localUrl, { size: 112, label: 'Local URL QR Code' });
+        }
       }
       renderOpenRoomsList(info.openRooms || []);
     }
@@ -1126,14 +1217,14 @@ function updateP2PGuidanceText() {
   const isEn = appState.lang === 'en';
   if (savedTurn.urls) {
     guideEl.textContent = isEn
-      ? `🌐 Cross-Wi-Fi P2P Mode Active + TURN Relay configured (${savedTurn.urls}${savedTurn.forceRelay ? ', Force Relay ON' : ''}). Share the 6-character code with a friend on any Wi-Fi or 4G network.`
-      : `🌐 โหมด P2P ข้าม Wi-Fi พร้อมใช้งาน + ตั้งค่า TURN Relay แล้ว (${savedTurn.urls}${savedTurn.forceRelay ? ' · บังคับ Relay' : ''}) — ส่งรหัสห้อง 6 หลักให้เพื่อนอยู่คนละ Wi-Fi / 4G ได้เลย`;
+      ? `Cross-Wi-Fi P2P Mode Active + TURN Relay configured (${savedTurn.urls}${savedTurn.forceRelay ? ', Force Relay ON' : ''}). Share the 6-character code with a friend on any Wi-Fi or 4G network.`
+      : `โหมด P2P ข้าม Wi-Fi พร้อมใช้งาน + ตั้งค่า TURN Relay แล้ว (${savedTurn.urls}${savedTurn.forceRelay ? ' · บังคับ Relay' : ''}) - ส่งรหัสห้อง 6 หลักให้เพื่อนอยู่คนละ Wi-Fi / 4G ได้เลย`;
     return;
   }
 
   guideEl.textContent = isEn
-    ? '🌐 Cloud Relay (TLS Port 443) Active: Automatically bypasses Wi-Fi AP Client Isolation, Campus/Enterprise Firewalls, and Symmetric NAT across any Wi-Fi or 4G network.'
-    : '🌐 โหมดทะลุบล็อก Wi-Fi / ข้ามเครือข่าย (Cloud Relay Port 443): ทะลุ AP Client Isolation (หอพัก/มหาลัย/ออฟฟิศ) และ Firewall อัตโนมัติ — ส่งรหัสห้อง 6 หลักให้เพื่อนเข้าเล่นได้เลย';
+    ? 'Cloud Relay (TLS Port 443) Active: Automatically bypasses Wi-Fi AP Client Isolation, Campus/Enterprise Firewalls, and Symmetric NAT across any Wi-Fi or 4G network.'
+    : 'โหมดทะลุบล็อก Wi-Fi / ข้ามเครือข่าย (Cloud Relay Port 443): ทะลุ AP Client Isolation (หอพัก/มหาลัย/ออฟฟิศ) และ Firewall อัตโนมัติ - ส่งรหัสห้อง 6 หลักให้เพื่อนเข้าเล่นได้เลย';
 }
 
 function renderP2PLiveStatus({ stage, message } = {}) {
@@ -1236,8 +1327,8 @@ function applyInviteQueryParams() {
 
   showToast(
     appState.lang === 'en'
-      ? `🔗 Ready to join Room #${inviteCode} — click Join!`
-      : `🔗 พร้อมเข้าห้อง #${inviteCode} — กด "เข้าร่วมห้อง" ได้เลย`
+      ? `Ready to join Room #${inviteCode} - click Join!`
+      : `พร้อมเข้าห้อง #${inviteCode} - กด "เข้าร่วมห้อง" ได้เลย`
   );
 }
 
@@ -1264,7 +1355,7 @@ function setupCrossWifiUiBindings() {
     updateP2PGuidanceText();
     const testEl = document.getElementById('p2p-ice-test-result');
     if (testEl) testEl.textContent = '';
-    showToast('🗑️ ล้างการตั้งค่า TURN Relay แล้ว');
+    showToast('ล้างการตั้งค่า TURN Relay แล้ว');
   });
 
   document.getElementById('btn-test-ice')?.addEventListener('click', async () => {
@@ -1310,7 +1401,7 @@ function setupCrossWifiUiBindings() {
   document.getElementById('btn-copy-room-code')?.addEventListener('click', () => {
     const code = appState.activeRoomCode || document.getElementById('display-room-code')?.textContent?.trim();
     if (!code || code === '----') return;
-    copyTextToClipboard(code, `📋 คัดลอกรหัสห้อง "${code}" แล้ว!`);
+    copyTextToClipboard(code, `คัดลอกรหัสห้อง "${code}" แล้ว!`);
   });
 
   document.getElementById('btn-copy-invite-link')?.addEventListener('click', () => {
@@ -1321,11 +1412,11 @@ function setupCrossWifiUiBindings() {
     if (String(mode).toLowerCase() === 'p2p' && isPrivateOrLocalHost(window.location.hostname)) {
       copyTextToClipboard(
         inviteUrl,
-        `🔗 คัดลอกลิงก์แล้ว (หมายเหตุ: ถ้าเพื่อนอยู่คนละเครื่อง ให้เปิดเว็บจาก URL เดียวกันหรือกรอกรหัส "${code}" ใน Mode 2)`
+        `คัดลอกลิงก์แล้ว (หมายเหตุ: ถ้าเพื่อนอยู่คนละเครื่อง ให้เปิดเว็บจาก URL เดียวกันหรือกรอกรหัส "${code}" ใน Mode 2)`
       );
       return;
     }
-    copyTextToClipboard(inviteUrl, `🔗 คัดลอกลิงก์ชวนเล่นแล้ว! (${code})`);
+    copyTextToClipboard(inviteUrl, `คัดลอกลิงก์ชวนเล่นแล้ว! (${code})`);
   });
 
   document.getElementById('btn-share-invite-link')?.addEventListener('click', async () => {
@@ -1347,7 +1438,7 @@ function setupCrossWifiUiBindings() {
         if (err?.name === 'AbortError') return;
       }
     }
-    copyTextToClipboard(inviteUrl, `🔗 คัดลอกลิงก์ชวนเล่นแล้ว! (${code})`);
+    copyTextToClipboard(inviteUrl, `คัดลอกลิงก์ชวนเล่นแล้ว! (${code})`);
   });
 
   document.getElementById('btn-cancel-waiting-room')?.addEventListener('click', () => {
@@ -1377,7 +1468,7 @@ function renderOpenRoomsList(openRooms = []) {
     row.className = 'open-room-item';
     row.innerHTML = `
       <div>
-        <strong>${escapeHtml(t(lang, 'roomLabel'))} #${escapeHtml(r.code)}</strong> — ${escapeHtml(t(lang, 'hostLabel'))} <span class="open-room-host">${escapeHtml(r.hostName)}</span>
+        <strong>${escapeHtml(t(lang, 'roomLabel'))} #${escapeHtml(r.code)}</strong> - ${escapeHtml(t(lang, 'hostLabel'))} <span class="open-room-host">${escapeHtml(r.hostName)}</span>
         <span class="open-room-deck">(${escapeHtml(deckName)})</span>
       </div>
       <button type="button" class="btn-gold btn-mini">${escapeHtml(t(lang, 'joinNowBtn'))}</button>
@@ -1414,13 +1505,7 @@ function initMultiplayerManager() {
       const qrBox = document.getElementById('lan-qr-container');
       if (qrBox && mode !== 'P2P') {
         const inviteUrl = buildRoomInviteUrl(roomCode, mode);
-        qrBox.innerHTML = '';
-        const qrImg = document.createElement('img');
-        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(inviteUrl)}`;
-        qrImg.alt = `Room #${roomCode} QR`;
-        qrImg.loading = 'lazy';
-        qrImg.decoding = 'async';
-        qrBox.appendChild(qrImg);
+        qrBox.innerHTML = buildQrSvgMarkup(inviteUrl, { size: 112, label: `Room ${roomCode} QR Code` });
       }
       showToast(`สร้างห้องสำเร็จ! รหัสห้อง: ${roomCode} (${mode})`);
     },
@@ -1463,9 +1548,9 @@ function initMultiplayerManager() {
       const orderNote = rpsSummary && typeof appState.lastRpsSeat === 'number'
         ? (rpsSummary.firstSeat === appState.lastRpsSeat
             ? (appState.lang === 'en' ? ' · ⚡ Going First (Turn 1)' : ' · ⚡ ได้เริ่มก่อน (Turn 1)')
-            : (appState.lang === 'en' ? ' · 🛡️ Going Second (Turn 2)' : ' · 🛡️ เริ่มทีหลัง (Turn 2)'))
+            : (appState.lang === 'en' ? ' · Going Second (Turn 2)' : ' · เริ่มทีหลัง (Turn 2)'))
         : '';
-      const prefix = rejoined ? '🔌 เชื่อมต่อห้องเดิมสำเร็จ' : (rematch ? '⚔️ เริ่ม Rematch' : '⚔️ เริ่มการดูเอลออนไลน์');
+      const prefix = rejoined ? 'เชื่อมต่อห้องเดิมสำเร็จ' : (rematch ? '⚔️ เริ่ม Rematch' : '⚔️ เริ่มการดูเอลออนไลน์');
       showToast(`${prefix}กับ ${opponentName}! (ห้อง #${roomCode})${orderNote}`);
       switchScreen('screen-duel');
     },
@@ -1477,7 +1562,7 @@ function initMultiplayerManager() {
     },
     onWsReconnecting({ attempt }) {
       if (attempt === 1 || attempt % 3 === 0) {
-        showToast(`🔌 การเชื่อมต่อขาดช่วง กำลังเชื่อมต่อใหม่อัตโนมัติ (ครั้งที่ ${attempt})...`);
+        showToast(`การเชื่อมต่อขาดช่วง กำลังเชื่อมต่อใหม่อัตโนมัติ (ครั้งที่ ${attempt})...`);
       }
     },
     onError(errMsg) {
@@ -1488,8 +1573,8 @@ function initMultiplayerManager() {
       if (appState.rpsContext?.kind === 'MP') {
         closeRpsDialogCleanly();
       }
-      renderP2PLiveStatus({ stage: 'error', message: `🔌 ${msg}` });
-      showToast(`🔌 ${msg}`);
+      renderP2PLiveStatus({ stage: 'error', message: `${msg}` });
+      showToast(`${msg}`);
     }
   });
 
@@ -1629,7 +1714,7 @@ function renderRpsModal() {
       : `${rpsState.names[rpsState.winnerSeat]} ชนะ!`;
   } else if (ctx.kind === 'SANDBOX') {
     if (ctx.activeTurnSeat === 1) {
-      leftOrb = '🔒';
+      leftOrb = '';
       rightOrb = '❔';
       leftTag = isEn ? 'Locked secretly' : 'เลือกซ่อนไว้แล้ว';
       rightTag = isEn ? 'Pick now' : 'เลือกได้เลย';
@@ -1646,8 +1731,8 @@ function renderRpsModal() {
       p2Card?.classList.add('is-draw');
       roundBanner = isEn ? `Draw! R${lastRound.round}` : `เสมอ! รอบ ${lastRound.round}`;
       statusMsg = isEn
-        ? `🤝 Draw! ${myName}: Choose secretly for Round ${rpsState.round}!`
-        : `🤝 เสมอกัน! ตาของ ${myName}: เลือกรอบที่ ${rpsState.round} (ห้ามแอบดูนะ)!`;
+        ? `Draw! ${myName}: Choose secretly for Round ${rpsState.round}!`
+        : `เสมอกัน! ตาของ ${myName}: เลือกรอบที่ ${rpsState.round} (ห้ามแอบดูนะ)!`;
     } else {
       leftOrb = '❔';
       rightOrb = '⏳';
@@ -1669,8 +1754,8 @@ function renderRpsModal() {
     p2Card?.classList.add('is-draw');
     roundBanner = isEn ? `Draw! R${lastRound.round}` : `เสมอ! รอบ ${lastRound.round}`;
     statusMsg = isEn
-      ? `🤝 Draw (${leftTag} vs ${rightTag})! Throw again for Round ${rpsState.round}!`
-      : `🤝 เสมอกัน (${leftTag} ชน ${rightTag})! เป่าใหม่รอบที่ ${rpsState.round}!`;
+      ? `Draw (${leftTag} vs ${rightTag})! Throw again for Round ${rpsState.round}!`
+      : `เสมอกัน (${leftTag} ชน ${rightTag})! เป่าใหม่รอบที่ ${rpsState.round}!`;
   } else {
     leftOrb = rpsState.myMove ? RPS_MOVE_EMOJI[rpsState.myMove] : '❔';
     rightOrb = rpsState.myMove
@@ -1729,12 +1814,12 @@ function renderRpsModal() {
       const winnerName = rpsState.names[rpsState.winnerSeat];
       const loserName = rpsState.names[1 - rpsState.winnerSeat];
       statusMsg = isEn
-        ? `🏆 ${winnerName} won Rock-Paper-Scissors! Choose who starts Turn 1:`
-        : `🏆 ${winnerName} ชนะเป่ายิ้งฉุบ! เลือกว่าใครจะได้เริ่มเทิร์นแรก:`;
+        ? `${winnerName} won Rock-Paper-Scissors! Choose who starts Turn 1:`
+        : `${winnerName} ชนะเป่ายิ้งฉุบ! เลือกว่าใครจะได้เริ่มเทิร์นแรก:`;
       if (turnPromptEl) {
         turnPromptEl.textContent = isEn
-          ? `🏆 ${winnerName}: Choose First or Second`
-          : `🏆 ${winnerName}: เลือกลำดับการเล่น`;
+          ? `${winnerName}: Choose First or Second`
+          : `${winnerName}: เลือกลำดับการเล่น`;
       }
       if (firstBtn) {
         firstBtn.disabled = false;
@@ -1753,7 +1838,7 @@ function renderRpsModal() {
         const tEl = secondBtn.querySelector('.rps-turn-title');
         const sEl = secondBtn.querySelector('.rps-turn-sub');
         if (ctx.kind === 'SANDBOX') {
-          if (tEl) tEl.textContent = isEn ? `🛡️ ${loserName} Starts First` : `🛡️ ให้ ${loserName} เริ่มก่อน`;
+          if (tEl) tEl.textContent = isEn ? `${loserName} Starts First` : `ให้ ${loserName} เริ่มก่อน`;
           if (sEl) sEl.textContent = isEn ? `${loserName} takes Turn 1` : `${loserName} เล่น Turn 1`;
         } else {
           if (tEl) tEl.textContent = t(lang, 'rpsGoSecond');
@@ -1766,12 +1851,12 @@ function renderRpsModal() {
     } else if (ctx.kind === 'SOLO') {
       if (ctx.aiChosenOrder) {
         statusMsg = ctx.aiChosenOrder === 'FIRST'
-          ? (isEn ? `🤖 ${oppName} chose to Go First (Turn 1)! Starting duel...` : `🤖 ${oppName} เลือกเริ่มเล่นก่อน (Turn 1)! กำลังเปิดสนาม...`)
-          : (isEn ? `🤖 ${oppName} chose to Go Second — You start Turn 1!` : `🤖 ${oppName} เลือกเล่นทีหลัง — คุณได้เริ่ม Turn 1!`);
+          ? (isEn ? `${oppName} chose to Go First (Turn 1)! Starting duel...` : `${oppName} เลือกเริ่มเล่นก่อน (Turn 1)! กำลังเปิดสนาม...`)
+          : (isEn ? `${oppName} chose to Go Second - You start Turn 1!` : `${oppName} เลือกเล่นทีหลัง - คุณได้เริ่ม Turn 1!`);
       } else {
         statusMsg = isEn
-          ? `🤖 ${oppName} won Rock-Paper-Scissors! AI is choosing turn order...`
-          : `🤖 ${oppName} ชนะเป่ายิ้งฉุบ! AI กำลังตัดสินใจเริ่มก่อน-หลัง...`;
+          ? `${oppName} won Rock-Paper-Scissors! AI is choosing turn order...`
+          : `${oppName} ชนะเป่ายิ้งฉุบ! AI กำลังตัดสินใจเริ่มก่อน-หลัง...`;
       }
     } else {
       statusMsg = isEn
@@ -2203,7 +2288,7 @@ function openEffectChoiceModal(sourceCard, effect, steps, baseActionPayload) {
     const selectedVals = [];
     const stepTitle = lang === 'en' ? (step.titleEn || step.titleTh) : step.titleTh;
     document.getElementById('zone-browser-title').textContent =
-      `🎯 ${getLocalizedCardName(sourceCard, lang)} — ${stepTitle}`;
+      `${getLocalizedCardName(sourceCard, lang)} - ${stepTitle}`;
 
     const updateSubtitle = () => {
       const countText = targetPickCount > 1
@@ -3020,7 +3105,7 @@ function renderDuelScreen(renderOpts = {}) {
   // 3b. Render Equip Card Links & Glowing Arrows (skip if unchanged)
   requestAnimationFrame(() => renderEquipArrows(state, anyFieldZoneDirty));
 
-  // 4. Render Player Hand (zone-dirty diffed — skips rebuild if hand cards & actions unchanged!)
+  // 4. Render Player Hand (zone-dirty diffed - skips rebuild if hand cards & actions unchanged!)
   const handContainer = document.getElementById('self-hand-container');
   if (handContainer) {
     const handCount = me.hand.length;
@@ -3960,7 +4045,7 @@ function renderOcgPromptModal(prompt) {
     wrap.style.cssText = 'grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;width:100%;';
     const posOpts = [
       { mask: 1, label: '⚔️ Face-Up Attack' },
-      { mask: 4, label: '🛡️ Face-Up Defense' },
+      { mask: 4, label: 'Face-Up Defense' },
       { mask: 8, label: '🂠 Face-Down Defense' },
       { mask: 2, label: '🂠 Face-Down Attack' }
     ];
@@ -4840,8 +4925,8 @@ function buildInspectorActivationHintHtml(card, lang) {
       .filter(Boolean);
     const uniqueLabels = [...new Set(labels)];
     const title = lang === 'en'
-      ? 'Available Now — Click this card to act'
-      : 'พร้อมใช้งาน — คลิกการ์ดเพื่อใช้งาน';
+      ? 'Available Now - Click this card to act'
+      : 'พร้อมใช้งาน - คลิกการ์ดเพื่อใช้งาน';
     const detail = uniqueLabels.length
       ? uniqueLabels.join(' • ')
       : (lang === 'en' ? 'Can respond in Chain' : 'สามารถใช้ตอบโต้ใน Chain ได้');
@@ -4860,14 +4945,14 @@ function buildInspectorActivationHintHtml(card, lang) {
   if (state.turnPlayer !== myIdx && !state.pendingChainPrompt) {
     reasons.push(
       lang === 'en'
-        ? 'It is the opponent\'s turn — Ignition & Normal Spell effects only activate during your Main Phase (Quick Effects / Traps need a response window).'
-        : 'ขณะนี้เป็นเทิร์นฝ่ายตรงข้าม — เอฟเฟกต์ปกติและเวทปกติใช้ได้เฉพาะ Main Phase ของคุณ (Quick Effect / กับดักต้องรอจังหวะตอบโต้)'
+        ? 'It is the opponent\'s turn - Ignition & Normal Spell effects only activate during your Main Phase (Quick Effects / Traps need a response window).'
+        : 'ขณะนี้เป็นเทิร์นฝ่ายตรงข้าม - เอฟเฟกต์ปกติและเวทปกติใช้ได้เฉพาะ Main Phase ของคุณ (Quick Effect / กับดักต้องรอจังหวะตอบโต้)'
     );
   } else if (state.turnPlayer === myIdx && !['MP1', 'MP2'].includes(state.phase)) {
     reasons.push(
       lang === 'en'
-        ? `Current phase is ${state.phase || 'N/A'} — Ignition, Normal Summon, and Normal Spell effects require Main Phase 1 or 2.`
-        : `ตอนนี้อยู่ในเฟส ${state.phase || 'N/A'} — เอฟเฟกต์ปกติ, อัญเชิญปกติ และเวทปกติต้องใช้ใน Main Phase 1 หรือ 2`
+        ? `Current phase is ${state.phase || 'N/A'} - Ignition, Normal Summon, and Normal Spell effects require Main Phase 1 or 2.`
+        : `ตอนนี้อยู่ในเฟส ${state.phase || 'N/A'} - เอฟเฟกต์ปกติ, อัญเชิญปกติ และเวทปกติต้องใช้ใน Main Phase 1 หรือ 2`
     );
   }
 
@@ -5121,7 +5206,7 @@ function enterOcgYesNoBanner(prompt) {
     ? (lang === 'en' ? `Activate "${prompt.cardName}"?` : `ใช้งานเอฟเฟกต์ "${prompt.cardName}"?`)
     : (lang === 'en' ? 'Confirm Action' : 'ยืนยันการทำงาน');
   const desc = prompt.description && prompt.description !== prompt.cardName
-    ? ` — ${prompt.description}`
+    ? ` - ${prompt.description}`
     : '';
 
   const yesBtn = document.createElement('button');
@@ -5689,7 +5774,7 @@ function enterOcgAnnounceBanner(prompt) {
     const rpsChoices = [
       { value: 1, label: lang === 'en' ? '✌️ Scissors' : '✌️ กรรไกร' },
       { value: 2, label: lang === 'en' ? '✊ Rock' : '✊ ค้อน' },
-      { value: 3, label: lang === 'en' ? '🖐️ Paper' : '🖐️ กระดาษ' }
+      { value: 3, label: lang === 'en' ? 'Paper' : 'กระดาษ' }
     ];
     const btns = rpsChoices.map((ch) => {
       const btn = document.createElement('button');
@@ -5719,7 +5804,7 @@ function enterOcgAnnounceBanner(prompt) {
       return btn;
     });
     return Boolean(openInlinePickBanner({
-      icon: '🔢',
+      icon: '',
       message: lang === 'en' ? 'Declare a number:' : 'ประกาศตัวเลข:',
       actionButtons: btns,
       mandatory: true,
@@ -5788,7 +5873,7 @@ function enterOcgAnnounceBanner(prompt) {
   });
 
   return Boolean(openInlinePickBanner({
-    icon: isRace ? '🧬' : '✨',
+    icon: isRace ? '' : '✨',
     message: lang === 'en'
       ? `Declare ${isRace ? 'Type' : 'Attribute'}${reqCount > 1 ? ` (${reqCount})` : ''}:`
       : `ประกาศ${isRace ? 'เผ่า' : 'ธาตุ'}${reqCount > 1 ? ` (${reqCount})` : ''}:`,
@@ -5844,7 +5929,7 @@ function enterOcgCardPickMode(prompt) {
     }
 
     openInlinePickBanner({
-      icon: '👆',
+      icon: '',
       message: lang === 'en'
         ? 'Click a highlighted card on the field/hand directly:'
         : 'คลิกเลือกการ์ดที่ไฮไลต์บนสนามหรือบนมือได้เลย:',
@@ -5923,7 +6008,7 @@ function enterOcgCardPickMode(prompt) {
       : '';
 
   const ui = openInlinePickBanner({
-    icon: '🎯',
+    icon: '',
     message: '',
     headerButtons,
     mandatory: true,
@@ -5935,8 +6020,8 @@ function enterOcgCardPickMode(prompt) {
       const evalSum = evaluateOcgSelectSum(prompt, selected);
       if (ui?.msgEl) {
         ui.msgEl.textContent = lang === 'en'
-          ? `Select highlighted card(s) ${kindLabel} — Sum: ${evalSum.sumText || 0} / ${prompt.amount}`
-          : `คลิกเลือกการ์ดที่ไฮไลต์ ${kindLabel} — ผลรวม: ${evalSum.sumText || 0} / ${prompt.amount}`;
+          ? `Select highlighted card(s) ${kindLabel} - Sum: ${evalSum.sumText || 0} / ${prompt.amount}`
+          : `คลิกเลือกการ์ดที่ไฮไลต์ ${kindLabel} - ผลรวม: ${evalSum.sumText || 0} / ${prompt.amount}`;
       }
       if (confirmBtn) {
         confirmBtn.textContent = lang === 'en'
@@ -5965,7 +6050,7 @@ function enterOcgCardPickMode(prompt) {
   const lockedEls = [];
   for (const m of mustEntries) {
     m.el.classList.add('card-pick-locked');
-    m.el.setAttribute('data-pick-badge', '🔒');
+    m.el.setAttribute('data-pick-badge', '');
     lockedEls.push(m.el);
   }
 
@@ -5984,7 +6069,7 @@ function enterOcgCardPickMode(prompt) {
 
   const listeners = [];
   for (const entry of candidateEntries) {
-    let pickBadge = '👆';
+    let pickBadge = '';
     let isPickLethal = false;
     if (activeBattleAttacker && entry.card && entry.card.controller !== appState.myPlayerIndex) {
       const oppPool = [
@@ -6015,7 +6100,7 @@ function enterOcgCardPickMode(prompt) {
       if (selected.has(entry.choiceIndex)) {
         selected.delete(entry.choiceIndex);
         entry.el.classList.remove('card-pick-selected');
-        entry.el.setAttribute('data-pick-badge', '👆');
+        entry.el.setAttribute('data-pick-badge', '');
       } else if (selected.size < max) {
         selected.add(entry.choiceIndex);
         entry.el.classList.add('card-pick-selected');
@@ -6581,7 +6666,7 @@ function appendLinkedLogText(container, text, itemCardDef, extraRefs = []) {
   registerEntryRef(itemCardDef);
   for (const ref of extraRefs) registerEntryRef(ref);
 
-  // Never recompile the full alternation regex per log item — always reuse cached matcher.regex
+  // Never recompile the full alternation regex per log item - always reuse cached matcher.regex
   const activeRegex = matcher.regex;
   if (!activeRegex) {
     container.appendChild(document.createTextNode(` ${rawText}`));
@@ -6817,7 +6902,7 @@ function renderChainStackOverlay(chainStack, myIdx) {
     row.className = `chain-stack-item ${isYou ? 'is-you' : 'is-opp'} is-inspectable`;
     row.setAttribute('role', 'button');
     row.setAttribute('tabindex', '0');
-    row.title = `${cardName}${effLabel ? ` — ${effLabel}` : ''} (${hintSuffix})`;
+    row.title = `${cardName}${effLabel ? ` - ${effLabel}` : ''} (${hintSuffix})`;
     row.setAttribute('aria-label', `Chain Link ${item.chainLink}: ${cardName}`);
 
     const ownerEl = document.createElement('div');
@@ -6887,13 +6972,13 @@ function openChainPromptBar(chainPrompt) {
   const pickVerbTh = isTouchLike ? 'แตะ' : 'คลิก';
   if (chainPrompt.isOpenWindow) {
     descEl.innerHTML = appState.lang === 'en'
-      ? `<strong>Open Timing Window</strong> (${escapeHtml(chainPrompt.triggerEffectLabelTh)}) — ${pickVerbEn} glowing card or choose below (Chain Link ${escapeHtml(chainPrompt.chainLinkNumber)})${escapeHtml(passHint)}:`
-      : `<strong>จังหวะเปิด (Open Timing)</strong> (${escapeHtml(chainPrompt.triggerEffectLabelTh)}) — ${pickVerbTh}การ์ดที่เรืองแสงหรือเลือกด้านล่าง (<strong>Chain Link ${escapeHtml(chainPrompt.chainLinkNumber)}</strong>)${escapeHtml(passHint)}:`;
+      ? `<strong>Open Timing Window</strong> (${escapeHtml(chainPrompt.triggerEffectLabelTh)}) - ${pickVerbEn} glowing card or choose below (Chain Link ${escapeHtml(chainPrompt.chainLinkNumber)})${escapeHtml(passHint)}:`
+      : `<strong>จังหวะเปิด (Open Timing)</strong> (${escapeHtml(chainPrompt.triggerEffectLabelTh)}) - ${pickVerbTh}การ์ดที่เรืองแสงหรือเลือกด้านล่าง (<strong>Chain Link ${escapeHtml(chainPrompt.chainLinkNumber)}</strong>)${escapeHtml(passHint)}:`;
   } else {
     const isSelfTrigger = chainPrompt.triggerPlayerIndex === appState.myPlayerIndex;
     descEl.innerHTML = appState.lang === 'en'
-      ? `${isSelfTrigger ? 'You activated' : 'Opponent activated'} <strong>"${escapeHtml(chainPrompt.triggerCardNameTh)}"</strong> (${escapeHtml(chainPrompt.triggerEffectLabelTh)}) — ${pickVerbEn} glowing card or choose below for <strong>Chain Link ${escapeHtml(chainPrompt.chainLinkNumber)}</strong>${escapeHtml(passHint)}:`
-      : `${isSelfTrigger ? 'คุณสั่งใช้งาน' : 'อีกฝ่ายสั่งใช้งาน'} <strong>"${escapeHtml(chainPrompt.triggerCardNameTh)}"</strong> (${escapeHtml(chainPrompt.triggerEffectLabelTh)}) — ${pickVerbTh}การ์ดที่เรืองแสงหรือเลือกด้านล่างเพื่อเชน <strong>Chain Link ${escapeHtml(chainPrompt.chainLinkNumber)}</strong>${escapeHtml(passHint)}:`;
+      ? `${isSelfTrigger ? 'You activated' : 'Opponent activated'} <strong>"${escapeHtml(chainPrompt.triggerCardNameTh)}"</strong> (${escapeHtml(chainPrompt.triggerEffectLabelTh)}) - ${pickVerbEn} glowing card or choose below for <strong>Chain Link ${escapeHtml(chainPrompt.chainLinkNumber)}</strong>${escapeHtml(passHint)}:`
+      : `${isSelfTrigger ? 'คุณสั่งใช้งาน' : 'อีกฝ่ายสั่งใช้งาน'} <strong>"${escapeHtml(chainPrompt.triggerCardNameTh)}"</strong> (${escapeHtml(chainPrompt.triggerEffectLabelTh)}) - ${pickVerbTh}การ์ดที่เรืองแสงหรือเลือกด้านล่างเพื่อเชน <strong>Chain Link ${escapeHtml(chainPrompt.chainLinkNumber)}</strong>${escapeHtml(passHint)}:`;
   }
 
   const list = document.getElementById('chain-options-list');
@@ -7124,11 +7209,11 @@ function openPlayerZoneModal(zoneTitle, cardsList, actionMap = {}, isExtraDeck =
 function openExtraMaterialComboPicker(extraCard, combinations, dlg) {
   const lang = appState.lang;
   document.getElementById('zone-browser-title').textContent =
-    `⚡ ${getLocalizedCardName(extraCard, lang)} — ${lang === 'en' ? 'Choose Materials' : 'เลือกชุดวัตถุดิบบนสนาม'}`;
+    `⚡ ${getLocalizedCardName(extraCard, lang)} - ${lang === 'en' ? 'Choose Materials' : 'เลือกชุดวัตถุดิบบนสนาม'}`;
   document.getElementById('zone-browser-subtitle').textContent =
     lang === 'en'
       ? `There are ${combinations.length} valid material combinations. Select which monsters to use:`
-      : `พบชุดวัตถุดิบที่สามารถใช้อัญเชิญได้ ${combinations.length} รูปแบบ — เลือกชุดที่ต้องการใช้งาน:`;
+      : `พบชุดวัตถุดิบที่สามารถใช้อัญเชิญได้ ${combinations.length} รูปแบบ - เลือกชุดที่ต้องการใช้งาน:`;
 
   const grid = document.getElementById('zone-browser-grid');
   grid.innerHTML = '';
@@ -7279,7 +7364,7 @@ function setupAIStudioEvents() {
       registerCustomCards(cards);
       statusEl.style.color = '#10b981';
       statusEl.textContent = `✅ บันทึกการ์ดใหม่ ${cards.length} ใบลงไฟล์ src/cards/custom_cards.json สำเร็จ! (รวมการ์ดในระบบ ${getAllCards().length} ใบ)`;
-      showToast(`🤖 เพิ่มการ์ดใหม่เข้าสู่ระบบสำเร็จ!`);
+      showToast(`เพิ่มการ์ดใหม่เข้าสู่ระบบสำเร็จ!`);
     } catch (err) {
       statusEl.style.color = '#f43f5e';
       statusEl.textContent = `❌ JSON ไม่ถูกต้อง: ${err.message}`;
@@ -7506,8 +7591,8 @@ function applyI18n() {
   if (!isLocalOrigin) {
     if (wsTabEl) {
       wsTabEl.textContent = lang === 'en'
-        ? 'Cloud Online — Cross-Wi-Fi / 4G (Recommended)'
-        : 'ออนไลน์ข้าม Wi-Fi / 4G (Cloud Server — แนะนำ)';
+        ? 'Cloud Online - Cross-Wi-Fi / 4G (Recommended)'
+        : 'ออนไลน์ข้าม Wi-Fi / 4G (Cloud Server - แนะนำ)';
     }
     if (p2pTabEl) {
       p2pTabEl.textContent = lang === 'en'
@@ -7529,7 +7614,7 @@ function applyI18n() {
         : 'ลิงก์เล่นด้วยกันบน Wi-Fi เดียวกัน (LAN):';
       lanHintEl.textContent = lang === 'en'
         ? 'Same Wi-Fi / Hotspot only. For Cross-Wi-Fi, switch to Mode 2 (P2P Online) or use a public HTTPS tunnel.'
-        : 'ใช้ได้เฉพาะ Wi-Fi / Hotspot เดียวกัน — หากอยู่คนละ Wi-Fi ให้ใช้ Mode 2 (P2P Online) หรือรันผ่าน Public HTTPS Tunnel';
+        : 'ใช้ได้เฉพาะ Wi-Fi / Hotspot เดียวกัน - หากอยู่คนละ Wi-Fi ให้ใช้ Mode 2 (P2P Online) หรือรันผ่าน Public HTTPS Tunnel';
     }
   }
   if (appState.rpsContext) {
@@ -7659,7 +7744,7 @@ function setupMobileHandToggle() {
   if (!dock) return;
 
   // Tap-First Mobile Hand: on coarse/touch pointers we NEVER hijack the first tap to expand
-  // the hand dock — tapping any hand card immediately selects it (.is-selected) and opens
+  // the hand dock - tapping any hand card immediately selects it (.is-selected) and opens
   // #field-pick-banner[data-mode="card-actions"]. Keep only outside-tap cleanup for legacy expanded state.
   document.addEventListener('pointerdown', (ev) => {
     if (!dock.classList.contains('hand-expanded')) return;
@@ -7788,6 +7873,9 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-open-ai-studio')?.addEventListener('click', () => {
     document.getElementById('dialog-ai-studio')?.showModal();
   });
+  document.getElementById('btn-open-deck-editor-new')?.addEventListener('click', () => {
+    deckEditorController.open(null);
+  });
   document.getElementById('btn-open-ydk-import')?.addEventListener('click', () => {
     const statusEl = document.getElementById('ydk-import-status');
     if (statusEl) {
@@ -7810,7 +7898,7 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       if (ta) ta.value = clipText;
       if (statusEl) {
-        statusEl.textContent = '📋 วางข้อความจาก Clipboard แล้ว กด "✅ นำเข้าเด็คนี้" ได้เลย';
+        statusEl.textContent = 'วางข้อความจาก Clipboard แล้ว กด "✅ นำเข้าเด็คนี้" ได้เลย';
         statusEl.className = 'studio-status-msg success';
       }
     } catch {
@@ -7851,12 +7939,18 @@ window.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (Array.isArray(data.cards)) registerRuntimeCards(data.cards);
-      if (Array.isArray(data.customDecks)) registerCustomDecks(data.customDecks);
+      if (Array.isArray(data.customDecks)) registerCustomDecks(data.customDecks, { replace: true });
       appState.selectedDeckId = data.deck.id;
       appState.deckCategory = 'all';
       appState.deckSearch = '';
       const searchEl = document.getElementById('input-deck-search');
       if (searchEl) searchEl.value = '';
+      const taEl = document.getElementById('textarea-ydk-input');
+      if (taEl) taEl.value = '';
+      const nameEl = document.getElementById('input-ydk-deck-name');
+      if (nameEl) nameEl.value = '';
+      const fileEl = document.getElementById('input-ydk-file');
+      if (fileEl) fileEl.value = '';
       renderDeckSelector();
       populateAiDeckDropdown();
       document.getElementById('dialog-ydk-import')?.close();

@@ -18,7 +18,7 @@ import { getSharedOcgCore, YGOProEngine } from './src/engine/YGOProEngine.js';
 import { normalizeAiDifficulty, formatAiDisplayName } from './src/engine/YgoProAi.js';
 import { RpsSession } from './src/engine/RpsSession.js';
 import { MqttWssClient } from './src/engine/CloudRelay.js';
-import { getUiCardMeta } from './src/engine/OcgCardDb.js';
+import { getUiCardMeta, searchOcgCards } from './src/engine/OcgCardDb.js';
 import {
   registerCustomCards,
   registerRuntimeCards,
@@ -30,6 +30,7 @@ import {
   expandDeckRecipe
 } from './src/cards/index.js';
 import { validateCardSchema } from './src/cards/schema.js';
+import { checkCardStaticHealth } from './src/cards/cardBugChecker.js';
 import { parseYdkeUrl } from './src/cards/ydke.js';
 import { startMdmMetaScheduler, getMdmMetaStatus, getActiveMdmSnapshot } from './src/meta/mdmMetaScheduler.js';
 
@@ -181,6 +182,7 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon'
 };
 
@@ -600,9 +602,16 @@ const server = http.createServer(async (req, res) => {
 
       const allErrors = [];
       for (const c of incoming) {
-        const check = validateCardSchema(c);
-        if (!check.valid) {
-          allErrors.push(...check.errors);
+        if (c && c.passcode) {
+          const health = checkCardStaticHealth(c);
+          if (!health.ok) {
+            allErrors.push(...health.errors);
+          }
+        } else {
+          const check = validateCardSchema(c);
+          if (!check.valid) {
+            allErrors.push(...check.errors);
+          }
         }
       }
 
@@ -679,11 +688,183 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // API: Search all 13,000+ cards in cards.cdb + built-in/custom registry (Master Duel Deck Editor)
+  if (pathname === '/api/cards/search' && req.method === 'GET') {
+    const query = parsedUrl.searchParams.get('q') || '';
+    const kind = parsedUrl.searchParams.get('kind') || 'ALL';
+    const frame = parsedUrl.searchParams.get('frame') || 'ALL';
+    const limit = Number(parsedUrl.searchParams.get('limit') || 60);
+    const cards = searchOcgCards({ query, kind, frame, limit });
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: true, cards, total: cards.length }));
+    return;
+  }
+
+  // API: Save or Update Custom Deck from Master Duel Deck Editor
+  if (pathname === '/api/custom-decks/save' && req.method === 'POST') {
+    try {
+      const payload = await readJsonBody(req);
+      const rawName = String(payload.name || '').trim();
+      const rawMain = Array.isArray(payload.mainDeckRecipe) ? payload.mainDeckRecipe : [];
+      const rawExtra = Array.isArray(payload.extraDeckRecipe) ? payload.extraDeckRecipe : [];
+
+      if (rawMain.length === 0 && rawExtra.length === 0) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'Deck must contain at least 1 card.' }));
+        return;
+      }
+
+      const resolvedNewCards = new Map();
+      const buggyPasscodes = [];
+      const missingPasscodes = [];
+      const mainCounts = new Map();
+      const mainOrder = [];
+      const extraCounts = new Map();
+      const extraOrder = [];
+
+      const addEntries = (entries, defaultSection) => {
+        for (const item of entries) {
+          if (!item) continue;
+          const qty = Math.max(1, Math.min(3, Number(item.count) || 1));
+          let card = item.id ? getCardById(String(item.id)) : null;
+          const numericCode = Number(item.passcode || (String(item.id || '').startsWith('cdb_') ? String(item.id).slice(4) : 0));
+          if (!card && numericCode > 0) {
+            card = getCardById(String(numericCode));
+          }
+          if (!card && numericCode > 0) {
+            const meta = getUiCardMeta(numericCode);
+            if (meta) {
+              card = meta;
+              resolvedNewCards.set(meta.id, meta);
+            }
+          }
+          if (!card) {
+            missingPasscodes.push(String(item.passcode || item.id || 'unknown'));
+            continue;
+          }
+          const health = checkCardStaticHealth(card);
+          if (!health.ok) {
+            buggyPasscodes.push({ passcode: String(card.passcode || card.id), name: card.name || card.id, errors: health.errors });
+          }
+          const isExtra = Boolean(card.isExtraDeck || ['FUSION', 'SYNCHRO', 'XYZ', 'LINK'].includes(card.frame));
+          const targetSection = isExtra ? 'extra' : (defaultSection === 'extra' ? 'main' : 'main');
+          const counts = targetSection === 'extra' ? extraCounts : mainCounts;
+          const order = targetSection === 'extra' ? extraOrder : mainOrder;
+          if (!counts.has(card.id)) {
+            counts.set(card.id, 0);
+            order.push(card.id);
+          }
+          counts.set(card.id, Math.min(3, counts.get(card.id) + qty));
+        }
+      };
+
+      addEntries(rawMain, 'main');
+      addEntries(rawExtra, 'extra');
+
+      const mainDeckRecipe = mainOrder.map((id) => ({ id, count: mainCounts.get(id) }));
+      const extraDeckRecipe = extraOrder.map((id) => ({ id, count: extraCounts.get(id) }));
+      const mainCount = mainDeckRecipe.reduce((acc, r) => acc + r.count, 0);
+      const extraCount = extraDeckRecipe.reduce((acc, r) => acc + r.count, 0);
+
+      if (mainCount === 0) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'Main Deck has no valid cards.' }));
+        return;
+      }
+      if (mainCount > 60) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: `Main Deck cannot exceed 60 cards (currently ${mainCount}).` }));
+        return;
+      }
+      if (extraCount > 15) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: `Extra Deck cannot exceed 15 cards (currently ${extraCount}).` }));
+        return;
+      }
+
+      const newCardsList = Array.from(resolvedNewCards.values());
+      if (newCardsList.length > 0) {
+        registerRuntimeCards(newCardsList);
+      }
+
+      const preferredCoverId = String(payload.coverCardId || '').trim();
+      const firstCoverId = (preferredCoverId && getCardById(preferredCoverId))
+        ? preferredCoverId
+        : (extraDeckRecipe[0]?.id || mainDeckRecipe[0]?.id || 'blue_eyes_white_dragon');
+      const firstCard = getCardById(firstCoverId);
+      const deckName = rawName || (firstCard ? `${firstCard.name} (Custom)` : `Custom Deck (${mainCount}+${extraCount})`);
+
+      const persisted = loadPersistedCustomDecks();
+      const requestedId = String(payload.id || '').trim();
+      const existingIdx = requestedId ? persisted.decks.findIndex((d) => d.id === requestedId) : -1;
+      const deckId = existingIdx >= 0
+        ? requestedId
+        : `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+      const detectedStyles = new Set();
+      for (const r of extraDeckRecipe) {
+        const c = getCardById(r.id);
+        if (c?.frame && ['FUSION', 'SYNCHRO', 'XYZ', 'LINK'].includes(c.frame)) {
+          detectedStyles.add(c.frame);
+        }
+      }
+      if (detectedStyles.size === 0) detectedStyles.add('CONTROL');
+
+      const deck = {
+        id: deckId,
+        name: deckName,
+        nameTh: deckName,
+        mdmRank: 0,
+        mdmTier: 'CUSTOM',
+        styles: Array.from(detectedStyles),
+        badge: 'CUSTOM DECK',
+        themeColor: '#d4a644',
+        coverCardId: firstCoverId,
+        difficulty: `Custom Deck (Main ${mainCount} / Extra ${extraCount})`,
+        summary: `Custom edited deck. Main Deck: ${mainCount} cards, Extra Deck: ${extraCount} cards.`,
+        summaryTh: `เด็คที่ปรับแต่งเอง • Main ${mainCount} ใบ / Extra ${extraCount} ใบ`,
+        comboGuide: [
+          `Main Deck: ${mainCount} cards • Extra Deck: ${extraCount} cards.`,
+          'Click "Edit Deck" anytime to add or swap any card from the full catalog.'
+        ],
+        comboGuideTh: [
+          `Main Deck: ${mainCount} ใบ • Extra Deck: ${extraCount} ใบ`,
+          'กด "แก้ไขเด็ค" เพื่อเพิ่มหรือเปลี่ยนการ์ดใบใดก็ได้ตลอดเวลา'
+        ],
+        mainDeckRecipe,
+        extraDeckRecipe,
+        isCustomYdk: true
+      };
+
+      const mergedCardMap = new Map(persisted.cards.map((c) => [c.id, c]));
+      for (const c of newCardsList) mergedCardMap.set(c.id, c);
+      const updatedDecks = existingIdx >= 0
+        ? persisted.decks.map((d, idx) => (idx === existingIdx ? deck : d))
+        : [deck, ...persisted.decks];
+      const updatedCards = Array.from(mergedCardMap.values());
+      savePersistedCustomDecks(updatedDecks, updatedCards);
+      registerCustomDecks(updatedDecks, { replace: true });
+
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({
+        ok: true,
+        deck,
+        cards: updatedCards,
+        customDecks: updatedDecks,
+        stats: { mainCount, extraCount, missingPasscodes, buggyPasscodes }
+      }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: err.message }));
+    }
+    return;
+  }
+
   // API: Import Deck from YDK Clipboard/File
   if (pathname === '/api/custom-decks/import-ydk' && req.method === 'POST') {
     try {
       const payload = await readJsonBody(req);
-      const ydkText = String(payload.ydkText || '').trim();
+      const ydkText = String(payload.ydkText || '').replace(/^\uFEFF/, '').trim();
       if (!ydkText) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: false, error: 'กรุณาวางโค้ด YDK ก่อนนำเข้า' }));
@@ -707,7 +888,7 @@ const server = http.createServer(async (req, res) => {
         sideIgnoredCount = ydkeParsed.sideCodes.length;
       } else {
         for (const rawLine of ydkText.split(/\r?\n/)) {
-          const line = rawLine.trim();
+          const line = rawLine.replace(/^\uFEFF/, '').trim();
           if (!line) continue;
           const lower = line.toLowerCase();
           if (lower.startsWith('#main')) {
@@ -749,8 +930,10 @@ const server = http.createServer(async (req, res) => {
 
       const resolvedNewCards = new Map();
       const missingPasscodes = [];
+      const buggyPasscodes = [];
+      const checkedCodes = new Set();
       const finalMainCodes = [];
-      const finalExtraCodes = [...extraCodes];
+      const finalExtraCodes = [];
 
       const resolveCode = (code) => {
         let card = getCardById(String(code));
@@ -763,20 +946,42 @@ const server = http.createServer(async (req, res) => {
             missingPasscodes.push(String(code));
           }
         }
+        if (card && !checkedCodes.has(code)) {
+          checkedCodes.add(code);
+          const health = checkCardStaticHealth(card);
+          if (!health.ok) {
+            console.warn(`[YDK Import] Card code ${code} (${card.name || card.id}) failed bug check: ${health.errors.join('; ')}`);
+            buggyPasscodes.push({ passcode: String(code), name: card.name || card.id, errors: health.errors });
+          }
+        }
         return card;
       };
 
       for (const code of mainCodes) {
         const card = resolveCode(code);
-        const isExtraMonster = Boolean(card?.isExtraDeck || ['FUSION', 'SYNCHRO', 'XYZ', 'LINK'].includes(card?.frame));
-        if (!hasExplicitSection && isExtraMonster) {
+        if (!card) continue;
+        const isExtraMonster = Boolean(card.isExtraDeck || ['FUSION', 'SYNCHRO', 'XYZ', 'LINK'].includes(card.frame));
+        if (isExtraMonster) {
           finalExtraCodes.push(code);
         } else {
           finalMainCodes.push(code);
         }
       }
       for (const code of extraCodes) {
-        resolveCode(code);
+        const card = resolveCode(code);
+        if (!card) continue;
+        const isExtraMonster = Boolean(card.isExtraDeck || ['FUSION', 'SYNCHRO', 'XYZ', 'LINK'].includes(card.frame));
+        if (isExtraMonster) {
+          finalExtraCodes.push(code);
+        } else {
+          finalMainCodes.push(code);
+        }
+      }
+
+      if (finalMainCodes.length === 0 && finalExtraCodes.length === 0) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'ไม่พบการ์ดที่รองรับในฐานข้อมูล cards.cdb จากโค้ด YDK นี้' }));
+        return;
       }
 
       const toRecipe = (codes) => {
@@ -784,18 +989,21 @@ const server = http.createServer(async (req, res) => {
         const order = [];
         for (const code of codes) {
           const card = getCardById(String(code)) || resolvedNewCards.get(`cdb_${code}`);
-          const cardId = card?.id || `cdb_${code}`;
+          if (!card) continue;
+          const cardId = card.id;
           if (!counts.has(cardId)) {
             counts.set(cardId, 0);
             order.push(cardId);
           }
-          counts.set(cardId, counts.get(cardId) + 1);
+          counts.set(cardId, Math.min(3, counts.get(cardId) + 1));
         }
-        return order.map(id => ({ id, count: Math.min(3, counts.get(id)) }));
+        return order.map(id => ({ id, count: counts.get(id) }));
       };
 
       const mainDeckRecipe = toRecipe(finalMainCodes);
       const extraDeckRecipe = toRecipe(finalExtraCodes);
+      const actualMainCount = mainDeckRecipe.reduce((acc, r) => acc + r.count, 0);
+      const actualExtraCount = extraDeckRecipe.reduce((acc, r) => acc + r.count, 0);
 
       const newCardsList = Array.from(resolvedNewCards.values());
       if (newCardsList.length > 0) {
@@ -806,7 +1014,7 @@ const server = http.createServer(async (req, res) => {
       const firstCard = getCardById(firstCoverId);
       const rawName = String(payload.name || '').trim();
       const formatTag = isYdkeFormat ? 'YDKE' : 'YDK';
-      const deckName = rawName || (firstCard ? `${firstCard.name} (${formatTag})` : `${formatTag} Deck (${finalMainCodes.length}+${finalExtraCodes.length})`);
+      const deckName = rawName || (firstCard ? `${firstCard.name} (${formatTag})` : `${formatTag} Deck (${actualMainCount}+${actualExtraCount})`);
       const deckId = `ydk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
       const detectedStyles = new Set();
@@ -821,23 +1029,23 @@ const server = http.createServer(async (req, res) => {
       const deck = {
         id: deckId,
         name: deckName,
-        nameTh: `📋 ${deckName}`,
+        nameTh: `${deckName}`,
         mdmRank: 0,
         mdmTier: 'YDK',
         styles: Array.from(detectedStyles),
         badge: 'YDK IMPORT',
         themeColor: '#38bdf8',
         coverCardId: firstCoverId,
-        difficulty: `📋 Custom YDK (Main ${finalMainCodes.length} / Extra ${finalExtraCodes.length})`,
-        summary: `Imported from YDK clipboard${createdByHint ? ` (${createdByHint})` : ''}. Main Deck: ${finalMainCodes.length} cards, Extra Deck: ${finalExtraCodes.length} cards.`,
-        summaryTh: `นำเข้าจาก YDK Clipboard${createdByHint ? ` (${createdByHint})` : ''} • Main ${finalMainCodes.length} ใบ / Extra ${finalExtraCodes.length} ใบ`,
+        difficulty: `Custom YDK (Main ${actualMainCount} / Extra ${actualExtraCount})`,
+        summary: `Imported from YDK clipboard${createdByHint ? ` (${createdByHint})` : ''}. Main Deck: ${actualMainCount} cards, Extra Deck: ${actualExtraCount} cards.`,
+        summaryTh: `นำเข้าจาก YDK Clipboard${createdByHint ? ` (${createdByHint})` : ''} • Main ${actualMainCount} ใบ / Extra ${actualExtraCount} ใบ`,
         comboGuide: [
-          `Main Deck: ${finalMainCodes.length} cards • Extra Deck: ${finalExtraCodes.length} cards.`,
-          'Click "Inspect Deck" to review all imported cards or "Copy YDK" to export anytime.'
+          `Main Deck: ${actualMainCount} cards • Extra Deck: ${actualExtraCount} cards.`,
+          'Click "Edit Deck" to customize any card or "Copy YDK" to export anytime.'
         ],
         comboGuideTh: [
-          `Main Deck: ${finalMainCodes.length} ใบ • Extra Deck: ${finalExtraCodes.length} ใบ`,
-          'กด "ดูลิสต์การ์ดทั้งหมด" เพื่อเช็กการ์ดในเด็ค หรือกด "Copy YDK" เพื่อคัดลอกกลับเป็น YDK ได้ตลอดเวลา'
+          `Main Deck: ${actualMainCount} ใบ • Extra Deck: ${actualExtraCount} ใบ`,
+          'กด "แก้ไขเด็ค" เพื่อปรับแต่งการ์ดได้ทุกใบ หรือกด "Copy YDK" เพื่อคัดลอกกลับเป็น YDK ได้ตลอดเวลา'
         ],
         mainDeckRecipe,
         extraDeckRecipe,
@@ -850,7 +1058,7 @@ const server = http.createServer(async (req, res) => {
       const updatedDecks = [deck, ...persisted.decks];
       const updatedCards = Array.from(mergedCardMap.values());
       savePersistedCustomDecks(updatedDecks, updatedCards);
-      registerCustomDecks(updatedDecks);
+      registerCustomDecks(updatedDecks, { replace: true });
 
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({
@@ -859,10 +1067,11 @@ const server = http.createServer(async (req, res) => {
         cards: updatedCards,
         customDecks: updatedDecks,
         stats: {
-          mainCount: finalMainCodes.length,
-          extraCount: finalExtraCodes.length,
+          mainCount: actualMainCount,
+          extraCount: actualExtraCount,
           sideIgnoredCount,
-          missingPasscodes
+          missingPasscodes,
+          buggyPasscodes
         }
       }));
     } catch (err) {

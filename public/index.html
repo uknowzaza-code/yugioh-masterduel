@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070b14" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#070b14" />
-  <title>Yu-Gi-Oh! Master Duel Web — 50 Top Meta Decks &amp; Multiplayer</title>
+  <title>Yu-Gi-Oh! Master Duel Web - 50 Top Meta Decks &amp; Multiplayer</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b14'/%3E%3Cpolygon points='32,8 56,52 8,52' fill='none' stroke='%23f5c542' stroke-width='4' stroke-linejoin='round'/%3E%3Cpolygon points='32,20 46,46 18,46' fill='%23f5c542' opacity='0.22'/%3E%3Ccircle cx='32' cy='36' r='5' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
 
     <nav class="header-nav" aria-label="Main Navigation">
       <button type="button" class="nav-btn" id="btn-open-deck-viewer" data-i18n="navDecks">50 Decks &amp; Combos</button>
-      <button type="button" class="nav-btn accent-ai" id="btn-open-ai-studio" data-i18n="navStudio">AI Card Studio</button>
+      <button type="button" class="nav-btn accent-ai" id="btn-open-ai-studio" data-i18n="navStudio">Card Forge</button>
       <button type="button" class="nav-btn" id="btn-open-howto" data-i18n="navHowto">How to Play</button>
       <button type="button" class="nav-btn lang-toggle-btn" id="btn-toggle-lang" title="Switch Language (EN / TH)">
         <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>
@@ -42,9 +42,65 @@
 
   <!-- ==================== SCREEN 1: LOBBY & DECK SELECT ==================== -->
   <main id="screen-lobby" class="screen active">
-    <div class="lobby-grid">
+    <!-- Legends of Runeterra x Master Duel Full-Bleed Sanctuary Title Stage -->
+    <section class="lor-title-stage" id="lor-title-stage" aria-label="Duel Sanctuary Home">
+      <!-- Slim Vertical Left Navigation Rail (LoR Style) -->
+      <aside class="lor-left-rail" aria-label="Sanctuary Menu">
+        <div class="lor-rail-crest" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 3 21 19 3 19" />
+            <circle cx="12" cy="14" r="2.2" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <button type="button" class="lor-rail-btn active" data-lor-drawer="home" id="btn-lor-home">Play</button>
+        <button type="button" class="lor-rail-btn" data-lor-drawer="decks" id="btn-lor-decks">Decks</button>
+        <button type="button" class="lor-rail-btn" data-lor-drawer="multiplayer" id="btn-lor-mp">Rooms</button>
+        <button type="button" class="lor-rail-btn" data-lor-drawer="arena" id="btn-lor-arena">Arena</button>
+        <div class="lor-rail-divider" aria-hidden="true"></div>
+        <button type="button" class="lor-rail-btn" data-lor-proxy="btn-open-deck-viewer">Combos</button>
+        <button type="button" class="lor-rail-btn" data-lor-proxy="btn-open-ai-studio">Forge</button>
+        <button type="button" class="lor-rail-btn" data-lor-proxy="btn-open-howto">Guide</button>
+        <button type="button" class="lor-rail-btn lor-rail-lang" data-lor-proxy="btn-toggle-lang" id="btn-lor-lang">EN</button>
+      </aside>
+
+      <!-- Full-Bleed Center Hero Sanctuary Showcase (No HTML Form Clutter) -->
+      <div class="lor-hero-canvas">
+        <div class="lor-hero-emblem-block">
+          <div class="lor-hero-kicker">ANCIENT DUEL SANCTUARY</div>
+          <h1 class="lor-hero-title">YU-GI-OH! <span>MASTER DUEL</span></h1>
+        </div>
+
+        <!-- Floating Foil Ace Card Pedestal & Primary Play Medallion -->
+        <div class="lor-hero-bottom-dock">
+          <button type="button" class="lor-ace-pedestal" id="btn-lor-change-deck" title="Change Active Deck">
+            <div class="lor-ace-art-wrap">
+              <img id="lor-hero-deck-art" class="lor-ace-art" src="" alt="Selected Deck Ace" />
+            </div>
+            <div class="lor-ace-meta">
+              <span class="lor-ace-badge" id="lor-hero-deck-badge">TIER 1</span>
+              <strong class="lor-ace-name" id="lor-hero-deck-name">1. Blitzclique (MDM)</strong>
+              <span class="lor-ace-hint">Change Deck</span>
+            </div>
+          </button>
+
+          <div class="lor-play-cluster">
+            <button type="button" class="lor-play-medallion" id="btn-lor-play-now">ENTER DUEL</button>
+            <div class="lor-sub-actions">
+              <button type="button" class="lor-sub-plate" data-lor-drawer="multiplayer">Duel Room</button>
+              <button type="button" class="lor-sub-plate" data-lor-drawer="arena">Playmat</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="lobby-grid" id="lobby-drawer-backdrop">
       <!-- Step 1: Player Profile & 50 Top Decks -->
       <section class="lobby-panel deck-select-panel" aria-labelledby="lobby-deck-heading">
+        <div class="lor-drawer-topbar">
+          <span class="lor-drawer-label">DECK VAULT</span>
+          <button type="button" class="lor-drawer-close" data-lor-close-drawer aria-label="Close Deck Vault">Back to Sanctuary</button>
+        </div>
         <div class="panel-header-row">
           <div class="panel-heading-group">
             <h2 class="panel-title" id="lobby-deck-heading" data-i18n="lobbyDeckTitle">1. Choose Your Deck (50 Top Master Duel Meta Decks)</h2>
@@ -62,6 +118,9 @@
           <div class="deck-search-row">
             <input type="search" id="input-deck-search" class="deck-search-input" data-i18n-placeholder="deckSearchPlaceholder" placeholder="Search archetype / deck (e.g., Dracotail, Tearlaments, Ryzeal)..." autocomplete="off" enterkeyhint="search" />
             <div class="deck-search-actions">
+              <button type="button" class="btn-secondary btn-sm" id="btn-open-deck-editor-new" title="Create a new custom deck from scratch">
+                <span class="btn-label">+ New Deck</span>
+              </button>
               <button type="button" class="btn-gold btn-sm" id="btn-open-ydk-import" title="Import deck from YDK / YDKE Clipboard or .ydk file">
                 <svg class="ui-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span class="btn-label">Import YDK / YDKE</span>
@@ -80,10 +139,24 @@
 
       <!-- Step 2: Game Modes & Multiplayer -->
       <section class="lobby-panel mode-select-panel" aria-labelledby="lobby-mode-heading">
-        <h2 class="panel-title" id="lobby-mode-heading" data-i18n="lobbyModeTitle">2. Select Duel Mode</h2>
+        <div class="lor-drawer-topbar">
+          <span class="lor-drawer-label">SANCTUARY MODES</span>
+          <button type="button" class="lor-drawer-close" data-lor-close-drawer aria-label="Close Mode Panel">Back to Sanctuary</button>
+        </div>
+        <div class="lobby-mode-header-row">
+          <h2 class="panel-title" id="lobby-mode-heading" data-i18n="lobbyModeTitle">2. Select Duel Mode</h2>
+          <div class="lobby-mode-tabs" role="tablist" aria-label="Duel Modes">
+            <button type="button" class="lobby-mode-tab active" data-lobby-mode="solo" role="tab" aria-selected="true">Solo Duel</button>
+            <button type="button" class="lobby-mode-tab" data-lobby-mode="multiplayer" role="tab" aria-selected="false">Duel Room</button>
+            <button type="button" class="lobby-mode-tab" data-lobby-mode="arena" role="tab" aria-selected="false">Arena</button>
+          </div>
+        </div>
 
         <!-- Solo vs AI Mode (Primary Fast-Start Entry) -->
-        <div class="mode-card featured-solo">
+        <div class="mode-card featured-solo lobby-mode-pane active" data-lobby-pane="solo">
+          <div class="solo-arena-banner" aria-hidden="true">
+            <span class="solo-arena-crest">ANCIENT DUEL SANCTUARY</span>
+          </div>
           <div class="mode-card-header">
             <span class="mode-icon" aria-hidden="true">
               <svg class="ui-icon ui-icon-xl" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M9.5 6.5L21 18v3h-3L6.5 9.5"/></svg>
@@ -110,7 +183,7 @@
         </div>
 
         <!-- Multiplayer Mode (Phone / Other PC) -->
-        <div class="mode-card featured-multiplayer">
+        <div class="mode-card featured-multiplayer lobby-mode-pane" data-lobby-pane="multiplayer">
           <div class="mode-card-header">
             <span class="mode-icon" aria-hidden="true">
               <svg class="ui-icon ui-icon-xl" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -126,15 +199,18 @@
             <button type="button" class="mp-tab active" data-mp-tab="ws" id="tab-mp-ws" data-i18n="mpTabWs">Wi-Fi / Same Server (Recommended)</button>
           </div>
 
-          <!-- LAN / Server Info Banner -->
-          <div id="lan-info-box" class="lan-info-box">
-            <div class="lan-url-col">
-              <div class="lan-label" id="lan-box-label">Same-Wi-Fi (LAN) Share Link:</div>
-              <div id="lan-urls-list" class="lan-urls-list">Detecting network IP...</div>
-              <div id="lan-scope-hint" class="lan-scope-hint"></div>
+          <!-- LAN / Server Info Banner (1-click collapsible to keep game launcher clean) -->
+          <details class="lan-share-details">
+            <summary class="lan-share-summary">LAN / QR Mobile Share Link</summary>
+            <div id="lan-info-box" class="lan-info-box">
+              <div class="lan-url-col">
+                <div class="lan-label" id="lan-box-label">Same-Wi-Fi (LAN) Share Link:</div>
+                <div id="lan-urls-list" class="lan-urls-list">Detecting network IP...</div>
+                <div id="lan-scope-hint" class="lan-scope-hint"></div>
+              </div>
+              <div class="qr-box" id="lan-qr-container" title="Scan with your phone camera to open"></div>
             </div>
-            <div class="qr-box" id="lan-qr-container" title="Scan with your phone camera to open"></div>
-          </div>
+          </details>
 
           <!-- 1-Click Invite Banner -->
           <div id="invite-join-banner" class="invite-join-banner hidden">
@@ -185,23 +261,23 @@
               </button>
             </div>
             <div id="open-rooms-list" class="open-rooms-list">
-              <div class="empty-rooms-text" data-i18n="emptyRoomsText">No open rooms yet — click "Create Duel Room" to start!</div>
+              <div class="empty-rooms-text" data-i18n="emptyRoomsText">No open rooms yet - click "Create Duel Room" to start!</div>
             </div>
           </div>
         </div>
 
         <!-- Playmat Theme Picker -->
-        <div class="lobby-playmat-box">
+        <div class="lobby-playmat-box lobby-mode-pane" data-lobby-pane="arena">
           <div class="playmat-picker-label" data-i18n="playmatTitle">Playmat Theme (Duel Field):</div>
           <div id="lobby-playmat-picker" class="playmat-picker-row"></div>
         </div>
 
         <!-- Sandbox 2-Player Local Mode -->
-        <div class="mode-card sandbox-card">
+        <div class="mode-card sandbox-card lobby-mode-pane" data-lobby-pane="arena">
           <div class="sandbox-row">
             <div>
               <h4 data-i18n="sandboxTitle">2-Player Local Sandbox (Pass &amp; Play)</h4>
-              <p data-i18n="sandboxDesc">Switch control between P1 and P2 on one screen — ideal for testing custom AI cards</p>
+              <p data-i18n="sandboxDesc">Switch control between P1 and P2 on one screen - ideal for testing custom AI cards</p>
             </div>
             <button type="button" class="btn-outline" id="btn-start-sandbox" data-i18n="startSandboxBtn">Open Sandbox Mode</button>
           </div>
@@ -320,7 +396,7 @@
           <!-- Opponent Hand Preview -->
           <div class="opp-hand-bar" id="opp-hand-bar" title="Opponent Hand"></div>
 
-          <!-- Opponent Zone Pills (Desktop only — hidden on mobile to avoid duplicating playmat zones) -->
+          <!-- Opponent Zone Pills (Desktop only - hidden on mobile to avoid duplicating playmat zones) -->
           <div class="hud-right-zones">
             <button type="button" class="zone-pill-btn" id="btn-opp-gy" title="View Opponent Graveyard">
               <svg class="ui-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20h14"/><path d="M7 20v-9a5 5 0 0 1 10 0v9"/><line x1="12" y1="9" x2="12" y2="15"/><line x1="9" y1="12" x2="15" y2="12"/></svg>
@@ -590,7 +666,7 @@
   <dialog id="dialog-ai-studio" closedby="any" aria-labelledby="ai-studio-title" class="md-dialog studio-dialog">
     <div class="dialog-inner">
       <div class="dialog-header">
-        <h3 id="ai-studio-title">AI Card Studio — Custom Card Importer</h3>
+        <h3 id="ai-studio-title">AI Card Studio - Custom Card Importer</h3>
         <button type="button" class="btn-close-dialog" data-close-dialog="dialog-ai-studio">✕ Close</button>
       </div>
       <div class="studio-body">
@@ -628,7 +704,7 @@
         </div>
 
         <div class="studio-toolbar ydk-toolbar">
-          <input type="text" id="input-ydk-deck-name" class="ydk-name-input" placeholder="Deck name (optional — auto-named if empty)" maxlength="48" />
+          <input type="text" id="input-ydk-deck-name" class="ydk-name-input" placeholder="Deck name (optional - auto-named if empty)" maxlength="48" />
           <button type="button" class="btn-secondary btn-sm" id="btn-paste-ydk-clipboard">Paste Clipboard</button>
           <label class="btn-secondary btn-sm ydk-file-label">
             Open .ydk File
@@ -658,7 +734,7 @@
           </div>
           <div class="howto-box">
             <h4>2. Extra Deck Summoning</h4>
-            <p>When valid materials are on the field (Synchro, Xyz, Fusion, or Link), the <strong>Extra Deck</strong> pile lights up — tap it to summon your boss monster.</p>
+            <p>When valid materials are on the field (Synchro, Xyz, Fusion, or Link), the <strong>Extra Deck</strong> pile lights up - tap it to summon your boss monster.</p>
           </div>
           <div class="howto-box">
             <h4>3. Authentic Chain Link Priority</h4>
@@ -770,6 +846,61 @@
           <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
           <span class="btn-label" data-i18n="backLobbyBtn">Back to Lobby</span>
         </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== MODAL 6: MASTER DUEL DECK EDITOR ==================== -->
+  <dialog id="dialog-deck-editor" closedby="any" aria-labelledby="deck-editor-heading" class="md-dialog deck-editor-dialog">
+    <div class="de-shell">
+      <header class="de-topbar">
+        <div class="de-topbar-left">
+          <h2 id="deck-editor-heading" class="de-heading">Deck Editor</h2>
+          <input type="text" id="de-deck-name-input" class="de-name-input" maxlength="48" placeholder="Deck Name..." aria-label="Deck Name" />
+        </div>
+        <div class="de-topbar-actions">
+          <span id="deck-editor-status" class="deck-editor-status" aria-live="polite"></span>
+          <button type="button" class="btn-secondary btn-sm" id="de-btn-sort">Sort</button>
+          <button type="button" class="btn-secondary btn-sm" id="de-btn-clear">Clear</button>
+          <button type="button" class="btn-gold btn-sm" id="de-btn-save">Save Deck</button>
+          <button type="button" class="btn-mini" data-close-dialog="dialog-deck-editor" aria-label="Close Deck Editor">Close</button>
+        </div>
+      </header>
+
+      <div class="de-workspace">
+        <!-- Left: Card Inspector -->
+        <aside class="de-col de-inspector-col" id="deck-editor-inspector" aria-label="Card Inspector"></aside>
+
+        <!-- Center: Main Deck & Extra Deck -->
+        <section class="de-col de-deck-col" aria-label="Your Deck">
+          <div class="de-section-bar">
+            <span id="de-main-count" class="de-section-count">Main Deck: 0 / 60</span>
+            <span class="de-section-hint">Click + / - or right-click to remove</span>
+          </div>
+          <div id="de-main-grid" class="de-deck-grid"></div>
+
+          <div class="de-section-bar de-extra-bar">
+            <span id="de-extra-count" class="de-section-count">Extra Deck: 0 / 15</span>
+            <span class="de-section-hint">Fusion / Synchro / Xyz / Link</span>
+          </div>
+          <div id="de-extra-grid" class="de-deck-grid de-extra-grid"></div>
+        </section>
+
+        <!-- Right: Full 13,000+ Card Catalog Search -->
+        <section class="de-col de-catalog-col" aria-label="Card Catalog">
+          <div class="de-catalog-toolbar">
+            <input type="search" id="de-catalog-search" class="de-catalog-search" placeholder="Search any card (name, effect, passcode)..." autocomplete="off" />
+            <div class="de-filter-row">
+              <button type="button" class="de-filter-btn active" data-de-kind="ALL" data-de-frame="ALL">All</button>
+              <button type="button" class="de-filter-btn" data-de-kind="MONSTER" data-de-frame="MAIN">Monster</button>
+              <button type="button" class="de-filter-btn" data-de-kind="SPELL" data-de-frame="ALL">Spell</button>
+              <button type="button" class="de-filter-btn" data-de-kind="TRAP" data-de-frame="ALL">Trap</button>
+              <button type="button" class="de-filter-btn" data-de-kind="MONSTER" data-de-frame="EXTRA">Extra</button>
+              <span id="de-catalog-count" class="de-catalog-count">0 cards</span>
+            </div>
+          </div>
+          <div id="de-catalog-grid" class="de-catalog-grid"></div>
+        </section>
       </div>
     </div>
   </dialog>
