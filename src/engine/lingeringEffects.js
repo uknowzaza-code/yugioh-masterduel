@@ -1,6 +1,6 @@
 /**
  * @fileoverview Pure, deterministic lingering-effect & turn-restriction tracker.
- * Zero I/O, zero WebSocket/ocgcore imports — fully unit-testable.
+ * Zero I/O, zero WebSocket/ocgcore imports - fully unit-testable.
  */
 
 import { LINGERING_DURATION_LABELS, getLingeringCatalogEntry } from './lingeringCatalog.js';

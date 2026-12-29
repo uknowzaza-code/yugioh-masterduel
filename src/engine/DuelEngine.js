@@ -115,7 +115,7 @@ export class DuelEngine {
 
     const startingName = firstPlayerIndex === 0 ? p0.name : p1.name;
     this.log(`⚔️ เริ่มการดูเอล! ${p0.name} ปะทะ ${p1.name}`);
-    this.log(`▶️ เทิร์นที่ 1: เทิร์นของ ${startingName} — เข้าสู่ Main Phase 1`);
+    this.log(`▶️ เทิร์นที่ 1: เทิร์นของ ${startingName} - เข้าสู่ Main Phase 1`);
     return this.state;
   }
 
@@ -266,7 +266,7 @@ export class DuelEngine {
   drawCards(playerIndex, count = 1, reason = 'DRAW') {
     const player = this.state.players[playerIndex];
     if (reason !== 'INITIAL' && reason !== 'DRAW_PHASE' && this.state.drollLockActive) {
-      this.log(`🔒 ติดเอฟเฟค Droll & Lock Bird — ไม่สามารถจั่วการ์ดด้วยเอฟเฟคได้ในเทิร์นนี้!`);
+      this.log(`ติดเอฟเฟค Droll & Lock Bird - ไม่สามารถจั่วการ์ดด้วยเอฟเฟคได้ในเทิร์นนี้!`);
       return;
     }
     for (let i = 0; i < count; i++) {
@@ -274,7 +274,7 @@ export class DuelEngine {
         if (reason !== 'INITIAL') {
           this.state.winner = 1 - playerIndex;
           this.state.winReasonTh = `${player.name} ไม่มีการ์ดเหลือในเด็คให้จั่ว (Deck Out)!`;
-          this.log(`🏆 จบเกม! ${this.state.winReasonTh}`);
+          this.log(`จบเกม! ${this.state.winReasonTh}`);
         }
         return;
       }
@@ -561,7 +561,7 @@ export class DuelEngine {
     const loc = this.findCardInstance(instanceId);
     if (!loc) return;
     const { card } = loc;
-    this.log(`💥 "${card.nameTh}" ถูกทำลาย!`);
+    this.log(`"${card.nameTh}" ถูกทำลาย!`);
     this.moveCardToZone(card.owner, instanceId, 'GY', { reason });
     this.queueTriggerEffects(card.owner, card, TRIGGERS.ON_DESTROYED);
   }
@@ -573,7 +573,7 @@ export class DuelEngine {
     const loc = this.findCardInstance(instanceId);
     if (!loc) return;
     const { card } = loc;
-    this.log(`🌪️ "${card.nameTh}" ถูกดีดกลับขึ้นมือ/Extra Deck!`);
+    this.log(`"${card.nameTh}" ถูกดีดกลับขึ้นมือ/Extra Deck!`);
     this.moveCardToZone(card.owner, instanceId, 'HAND', { reason: 'BOUNCE' });
   }
 
@@ -695,7 +695,7 @@ export class DuelEngine {
     token.summonedTurn = this.state.turnCount;
     player.mmz[slot] = token;
     player.summonsThisTurn = (player.summonsThisTurn || 0) + 1;
-    this.log(`🪙 ${player.name} อัญเชิญพิเศษโทเค็น "${token.nameTh}" ลงสนาม!`, token);
+    this.log(`${player.name} อัญเชิญพิเศษโทเค็น "${token.nameTh}" ลงสนาม!`, token);
     return token;
   }
 
@@ -717,7 +717,7 @@ export class DuelEngine {
       if (eff.opt) player.optUsed.push(eff.opt);
 
       if (options.immediate) {
-        this.log(`⚡ เอฟเฟคทำงาน: "${card.nameTh}" — ${eff.labelTh}`);
+        this.log(`⚡ เอฟเฟคทำงาน: "${card.nameTh}" - ${eff.labelTh}`);
         EffectResolver.resolveChainItem(this, {
           playerIndex,
           card,
@@ -778,7 +778,7 @@ export class DuelEngine {
         negated: false,
         isTrigger: true
       });
-      this.log(`⚡ [Chain Link ${chainLinkNumber} • Trigger] "${card.nameTh}" — ${effect.labelTh}`);
+      this.log(`⚡ [Chain Link ${chainLinkNumber} • Trigger] "${card.nameTh}" - ${effect.labelTh}`);
     }
 
     if (this.state.chainStack.length === 0) {
@@ -1591,7 +1591,7 @@ export class DuelEngine {
       resetLingeringTracker(this._lingeringTracker);
       this.state.lingeringEffects = [];
       this.state.winReasonTh = `${this.state.players[playerIndex].name} ขอยอมแพ้ (Surrender)`;
-      this.log(`🏳️ ${this.state.winReasonTh}`);
+      this.log(`${this.state.winReasonTh}`);
       return { ok: true };
     }
 
@@ -1684,7 +1684,7 @@ export class DuelEngine {
       for (const trib of tributes) {
         this.moveCardToZone(playerIndex, trib.instanceId, 'GY', { reason: 'TRIBUTE' });
       }
-      this.log(`🕯️ ${player.name} สังเวย ${tributes.map(t => `"${t.nameTh}"`).join(', ')}`);
+      this.log(`${player.name} สังเวย ${tributes.map(t => `"${t.nameTh}"`).join(', ')}`);
     }
 
     this.removeFromCurrentZone(card.instanceId);
@@ -1703,10 +1703,10 @@ export class DuelEngine {
     player.normalSummonUsed = true;
 
     if (payload.type === 'NORMAL_SET') {
-      this.log(`🛡️ ${player.name} หมอบมอนสเตอร์ 1 ใบในโซนมอนสเตอร์`);
+      this.log(`${player.name} หมอบมอนสเตอร์ 1 ใบในโซนมอนสเตอร์`);
     } else {
       player.summonsThisTurn = (player.summonsThisTurn || 0) + 1;
-      this.log(`🌟 ${player.name} อัญเชิญปกติ "${card.nameTh}" (${card.currentAtk} ATK)!`);
+      this.log(`${player.name} อัญเชิญปกติ "${card.nameTh}" (${card.currentAtk} ATK)!`);
       this.queueTriggerEffects(playerIndex, card, TRIGGERS.ON_NORMAL_SUMMON);
       this.queueTriggerEffects(playerIndex, card, TRIGGERS.ON_SUMMON_ANY);
       this._pendingSummonForResponse = { summonerIndex: playerIndex, card };
@@ -1737,7 +1737,7 @@ export class DuelEngine {
         : otherHand[0];
       if (discarded) {
         this.moveCardToZone(playerIndex, discarded.instanceId, 'GY', { reason: 'COST' });
-        this.log(`💨 ${player.name} ทิ้ง "${discarded.nameTh}" จากมือเป็นเงื่อนไขอัญเชิญพิเศษ`);
+        this.log(`${player.name} ทิ้ง "${discarded.nameTh}" จากมือเป็นเงื่อนไขอัญเชิญพิเศษ`);
       }
     }
 
@@ -1785,7 +1785,7 @@ export class DuelEngine {
       }
       exCard.overlayUnits = attached;
       exCard.properlySummoned = true;
-      this.log(`🌌 ${player.name} โอเวอร์เลย์ ${materials.map(m => `"${m.nameTh}"`).join(' + ')} เพื่ออัญเชิญเอ็กシーズ "${exCard.nameTh}"!`);
+      this.log(`${player.name} โอเวอร์เลย์ ${materials.map(m => `"${m.nameTh}"`).join(' + ')} เพื่ออัญเชิญเอ็กシーズ "${exCard.nameTh}"!`);
       this.specialSummonCard(playerIndex, exCard, POSITIONS.ATK, 'EXTRA', payload.targetZoneIndex ?? null);
     } else if (exCard.frame === MONSTER_FRAMES.SYNCHRO) {
       for (const mat of materials) {
@@ -1799,7 +1799,7 @@ export class DuelEngine {
         this.moveCardToZone(playerIndex, mat.instanceId, 'GY', { reason: 'LINK_MATERIAL' });
       }
       exCard.properlySummoned = true;
-      this.log(`🔗 ${player.name} ลิงก์ซัมมอน "${exCard.nameTh}" (Link-${exCard.linkRating})!`);
+      this.log(`${player.name} ลิงก์ซัมมอน "${exCard.nameTh}" (Link-${exCard.linkRating})!`);
       this.specialSummonCard(playerIndex, exCard, POSITIONS.ATK, 'EXTRA', payload.targetZoneIndex ?? null);
     }
 
@@ -1880,7 +1880,7 @@ export class DuelEngine {
     card.zoneIndex = slot;
     card.controller = playerIndex;
     card.position = POSITIONS.FACE_UP;
-    this.log(`🔷 ${player.name} วาง "${card.nameTh}" ในโซนเพนดูลัม (STZ ช่องที่ ${slot + 1})`);
+    this.log(`${player.name} วาง "${card.nameTh}" ในโซนเพนดูลัม (STZ ช่องที่ ${slot + 1})`);
     return { ok: true };
   }
 
@@ -2090,7 +2090,7 @@ export class DuelEngine {
     try {
       while (this.state.chainStack.length > 0) {
         const item = this.state.chainStack.pop();
-        this.log(`🔄 คลี่คลาย [Chain Link ${item.chainLink}]: "${item.card.nameTh}"`);
+        this.log(`คลี่คลาย [Chain Link ${item.chainLink}]: "${item.card.nameTh}"`);
         EffectResolver.resolveChainItem(this, item);
 
         // Send non-continuous Spells/Traps (or negated initial Spell/Trap activations) on field to GY after resolving
@@ -2160,7 +2160,7 @@ export class DuelEngine {
     card.position = card.position === POSITIONS.ATK ? POSITIONS.DEF : POSITIONS.ATK;
     card.positionChangedThisTurn = true;
 
-    this.log(`🔄 "${card.nameTh}" เปลี่ยนเป็นรูปแบบ ${card.position === POSITIONS.ATK ? 'ตั้งโจมตี (ATK)' : 'ตั้งป้องกัน (DEF)'}`);
+    this.log(`"${card.nameTh}" เปลี่ยนเป็นรูปแบบ ${card.position === POSITIONS.ATK ? 'ตั้งโจมตี (ATK)' : 'ตั้งป้องกัน (DEF)'}`);
     if (wasSet && card.position === POSITIONS.ATK) {
       const player = this.state.players[playerIndex];
       player.summonsThisTurn = (player.summonsThisTurn || 0) + 1;
@@ -2260,7 +2260,7 @@ export class DuelEngine {
     const wasTargetFaceDown = target.position === POSITIONS.SET_DEF;
     if (wasTargetFaceDown) {
       target.position = POSITIONS.DEF;
-      this.log(`👁️ มอนสเตอร์ที่คว่ำอยู่ถูกเปิดหงายหน้า: "${target.nameTh}" (${target.currentDef} DEF)!`);
+      this.log(`มอนสเตอร์ที่คว่ำอยู่ถูกเปิดหงายหน้า: "${target.nameTh}" (${target.currentDef} DEF)!`);
     }
 
     const atkVal = attacker.currentAtk ?? attacker.atk ?? 0;
@@ -2274,21 +2274,21 @@ export class DuelEngine {
         const diff = atkVal - defAtkVal;
         battleDamage = diff;
         opponent.lp = Math.max(0, opponent.lp - diff);
-        this.log(`💥 ทำลาย "${target.nameTh}" และสร้างความเสียหาย -${diff} LP แก่ ${opponent.name}!`);
+        this.log(`ทำลาย "${target.nameTh}" และสร้างความเสียหาย -${diff} LP แก่ ${opponent.name}!`);
         this.destroyCard(oppIndex, target.instanceId, 'BATTLE');
       } else if (atkVal < defAtkVal) {
         const diff = defAtkVal - atkVal;
         battleDamage = diff;
         player.lp = Math.max(0, player.lp - diff);
-        this.log(`💥 "${attacker.nameTh}" ถูกทำลายจากการสวนกลับ! ${player.name} เสีย -${diff} LP`);
+        this.log(`"${attacker.nameTh}" ถูกทำลายจากการสวนกลับ! ${player.name} เสีย -${diff} LP`);
         this.destroyCard(playerIndex, attacker.instanceId, 'BATTLE');
       } else {
         if (atkVal > 0) {
-          this.log(`💥 พลังโจมตีเท่ากัน (${atkVal} ATK)! มอนสเตอร์ทั้งสองฝ่ายถูกทำลายพร้อมกัน!`);
+          this.log(`พลังโจมตีเท่ากัน (${atkVal} ATK)! มอนสเตอร์ทั้งสองฝ่ายถูกทำลายพร้อมกัน!`);
           this.destroyCard(oppIndex, target.instanceId, 'BATTLE');
           this.destroyCard(playerIndex, attacker.instanceId, 'BATTLE');
         } else {
-          this.log(`🛡️ มอนสเตอร์ที่มี 0 ATK ปะทะกัน ไม่มีการ์ดถูกทำลาย`);
+          this.log(`มอนสเตอร์ที่มี 0 ATK ปะทะกัน ไม่มีการ์ดถูกทำลาย`);
         }
       }
     } else {
@@ -2301,18 +2301,18 @@ export class DuelEngine {
           const diff = atkVal - defVal;
           battleDamage = diff;
           opponent.lp = Math.max(0, opponent.lp - diff);
-          this.log(`💥 ทำลาย "${target.nameTh}" ที่ตั้งป้องกันอยู่ และทะลุเกราะ (Piercing) สร้างความเสียหาย -${diff} LP!`);
+          this.log(`ทำลาย "${target.nameTh}" ที่ตั้งป้องกันอยู่ และทะลุเกราะ (Piercing) สร้างความเสียหาย -${diff} LP!`);
         } else {
-          this.log(`💥 ทำลาย "${target.nameTh}" ที่ตั้งป้องกันอยู่!`);
+          this.log(`ทำลาย "${target.nameTh}" ที่ตั้งป้องกันอยู่!`);
         }
         this.destroyCard(oppIndex, target.instanceId, 'BATTLE');
       } else if (atkVal < defVal) {
         const diff = defVal - atkVal;
         battleDamage = diff;
         player.lp = Math.max(0, player.lp - diff);
-        this.log(`🛡️ ป้องกันสำเร็จ! ${player.name} ได้รับความเสียหายสะท้อนกลับ -${diff} LP`);
+        this.log(`ป้องกันสำเร็จ! ${player.name} ได้รับความเสียหายสะท้อนกลับ -${diff} LP`);
       } else {
-        this.log(`🛡️ พลังโจมตีเท่ากับพลังป้องกัน (${defVal}) ไม่มีการ์ดถูกทำลาย`);
+        this.log(`พลังโจมตีเท่ากับพลังป้องกัน (${defVal}) ไม่มีการ์ดถูกทำลาย`);
       }
     }
 
@@ -2354,7 +2354,7 @@ export class DuelEngine {
 
     if (targetPhase === PHASES.MP2 && currentPhase === PHASES.BP) {
       this.state.phase = PHASES.MP2;
-      this.log(`🔮 เข้าสู่ Main Phase 2`);
+      this.log(`เข้าสู่ Main Phase 2`);
       return { ok: true };
     }
 
@@ -2373,7 +2373,7 @@ export class DuelEngine {
       }
     } else if (currentPhase === PHASES.BP) {
       this.state.phase = PHASES.MP2;
-      this.log(`🔮 เข้าสู่ Main Phase 2`);
+      this.log(`เข้าสู่ Main Phase 2`);
     } else {
       this.endTurn();
     }
@@ -2401,7 +2401,7 @@ export class DuelEngine {
     while (currentPlayer.hand.length > MAX_HAND_SIZE) {
       const discarded = currentPlayer.hand[currentPlayer.hand.length - 1];
       this.moveCardToZone(currentTurnPlayerIdx, discarded.instanceId, 'GY', { reason: 'HAND_SIZE_LIMIT' });
-      this.log(`📏 [Hand Limit 6 ใบ] ${currentPlayer.name} ทิ้ง "${discarded.nameTh}" ลงสุสานช่วงจบเทิร์น`);
+      this.log(`[Hand Limit 6 ใบ] ${currentPlayer.name} ทิ้ง "${discarded.nameTh}" ลงสุสานช่วงจบเทิร์น`);
     }
 
     // Flush any triggers without opening chain prompts across turn boundary
@@ -2420,7 +2420,7 @@ export class DuelEngine {
     while (currentPlayer.hand.length > MAX_HAND_SIZE) {
       const discarded = currentPlayer.hand[currentPlayer.hand.length - 1];
       this.moveCardToZone(currentTurnPlayerIdx, discarded.instanceId, 'GY', { reason: 'HAND_SIZE_LIMIT' });
-      this.log(`📏 [Hand Limit 6 ใบ] ${currentPlayer.name} ทิ้ง "${discarded.nameTh}" ลงสุสานช่วงจบเทิร์น`);
+      this.log(`[Hand Limit 6 ใบ] ${currentPlayer.name} ทิ้ง "${discarded.nameTh}" ลงสุสานช่วงจบเทิร์น`);
     }
 
     // Clear temporary turn statuses on both players' monsters
@@ -2461,7 +2461,7 @@ export class DuelEngine {
     this.state.lingeringEffects = toLingeringSnapshot(this._lingeringTracker);
 
     this.state.phase = PHASES.DP;
-    this.log(`🔄 เทิร์นที่ ${this.state.turnCount}: เทิร์นของ ${nextPlayer.name} — Draw Phase!`);
+    this.log(`เทิร์นที่ ${this.state.turnCount}: เทิร์นของ ${nextPlayer.name} - Draw Phase!`);
     this.drawCards(nextPlayerIdx, 1, 'DRAW_PHASE');
 
     if (this.state.winner === null) {
@@ -2483,11 +2483,11 @@ export class DuelEngine {
     } else if (p0.lp <= 0) {
       this.state.winner = 1;
       this.state.winReasonTh = `${p1.name} ชนะการดูเอล! (LP ของ ${p0.name} เหลือ 0)`;
-      this.log(`🏆 ${this.state.winReasonTh}`);
+      this.log(`${this.state.winReasonTh}`);
     } else if (p1.lp <= 0) {
       this.state.winner = 0;
       this.state.winReasonTh = `${p0.name} ชนะการดูเอล! (LP ของ ${p1.name} เหลือ 0)`;
-      this.log(`🏆 ${this.state.winReasonTh}`);
+      this.log(`${this.state.winReasonTh}`);
     }
   }
 }

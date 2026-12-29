@@ -1,7 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OcgDuelMode, OcgLocation, OcgPosition, OcgType } from 'ocgcore-wasm';
-import { CARD_REGISTRY, expandDeckRecipe, getCardById, getPresetDeckById } from '../src/cards/index.js';
+import { CARD_REGISTRY, expandDeckRecipe, getCardById, getPresetDeckById, registerRuntimeCards } from '../src/cards/index.js';
+import { validateCardSchema } from '../src/cards/schema.js';
+import { checkCardStaticHealth, checkCardsInOcgCore } from '../src/cards/cardBugChecker.js';
 import { getCoreInitScripts, getUiCardMeta, readOcgCardData, readOcgScript } from '../src/engine/OcgCardDb.js';
 import { getSharedOcgCore, YGOProEngine } from '../src/engine/YGOProEngine.js';
 
@@ -137,4 +142,92 @@ test('Red-Eyes Darkness Metal Dragon (88264978 & 88264979) loads cleanly in ocgc
   }
 
   assert.deepEqual(luaErrors, [], `REDMD Lua errors: ${JSON.stringify(luaErrors)}`);
+});
+
+test('Weekly MDM snapshot cards pass checkCardsInOcgCore and edge-case metadata is valid', async () => {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const snapPath = path.join(__dirname, '..', 'src', 'cards', 'mdm_meta_snapshot.json');
+  const snap = JSON.parse(fs.readFileSync(snapPath, 'utf8'));
+  registerRuntimeCards(snap.cards);
+
+  const report = await checkCardsInOcgCore(snap.cards);
+  assert.equal(report.ok, true, `Buggy snapshot cards: ${JSON.stringify(report.failedCards)}`);
+  assert.deepEqual(report.failedCards, []);
+  assert.deepEqual(report.initErrors, []);
+
+  // Zoodiac Tigermortar (11510448): raw CDB ? ATK/DEF = -2, UI metadata clamped >= 0
+  const rawTiger = readOcgCardData(11510448);
+  assert.equal(rawTiger.attack, -2);
+  const uiTiger = getUiCardMeta(11510448);
+  assert.equal(uiTiger.atk, 0);
+  assert.equal(uiTiger.def, 0);
+  assert.equal(validateCardSchema(uiTiger).valid, true);
+
+  // Ritual Monster (44001993): RITUAL frame is accepted by schema & static health check
+  const ritualMeta = getUiCardMeta(44001993);
+  assert.equal(ritualMeta.frame, 'RITUAL');
+  assert.equal(validateCardSchema(ritualMeta).valid, true);
+  assert.equal(checkCardStaticHealth(ritualMeta).ok, true);
+});
+
+test('checkCardsInOcgCore catches Lua syntax errors, missing scripts, and invalid schemas', async () => {
+  const badSyntaxCard = {
+    id: 'synthetic_lua_syntax_bug',
+    passcode: '99999991',
+    name: 'Synthetic Lua Bug',
+    nameTh: 'Synthetic Lua Bug',
+    kind: 'MONSTER',
+    frame: 'EFFECT',
+    attribute: 'DARK',
+    race: 'Fiend',
+    level: 4,
+    atk: 1500,
+    def: 1200,
+    descriptionTh: 'Test card with broken Lua syntax'
+  };
+  const missingScriptCard = {
+    ...badSyntaxCard,
+    id: 'synthetic_missing_script',
+    passcode: '99999992',
+    name: 'Synthetic Missing Script',
+    nameTh: 'Synthetic Missing Script'
+  };
+  const badSchemaCard = {
+    id: 'synthetic_bad_schema',
+    passcode: '99999993',
+    name: 'Synthetic Bad Schema',
+    nameTh: 'Synthetic Bad Schema',
+    kind: 'MONSTER',
+    frame: 'EFFECT',
+    attribute: 'DARK',
+    race: 'Fiend',
+    level: 4,
+    atk: -5,
+    def: 1000,
+    descriptionTh: 'Negative ATK'
+  };
+
+  const syntheticData = new Map([
+    [99999991, { code: 99999991, alias: 0, setcodes: [], type: OcgType.MONSTER | OcgType.EFFECT, level: 4, attribute: 0x20, race: 0x8n, attack: 1500, defense: 1200, lscale: 0, rscale: 0, link_marker: 0 }],
+    [99999992, { code: 99999992, alias: 0, setcodes: [], type: OcgType.MONSTER | OcgType.EFFECT, level: 4, attribute: 0x20, race: 0x8n, attack: 1500, defense: 1200, lscale: 0, rscale: 0, link_marker: 0 }],
+    [99999993, { code: 99999993, alias: 0, setcodes: [], type: OcgType.MONSTER | OcgType.EFFECT, level: 4, attribute: 0x20, race: 0x8n, attack: 1500, defense: 1200, lscale: 0, rscale: 0, link_marker: 0 }]
+  ]);
+
+  const report = await checkCardsInOcgCore(
+    [badSyntaxCard, missingScriptCard, badSchemaCard],
+    {
+      readData: (code) => syntheticData.get(Number(code)) || readOcgCardData(code),
+      readScript: (name) => {
+        if (name === 'c99999991.lua') return 'function c99999991.initial_effect(c) invalid !!! end';
+        if (name === 'c99999992.lua') return null;
+        return readOcgScript(name);
+      }
+    }
+  );
+
+  assert.equal(report.ok, false);
+  assert.equal(report.failedCards.length, 3);
+  assert.ok(report.failedPasscodes.has('99999991'));
+  assert.ok(report.failedPasscodes.has('99999992'));
+  assert.ok(report.failedPasscodes.has('99999993'));
 });

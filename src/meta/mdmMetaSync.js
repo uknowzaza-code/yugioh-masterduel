@@ -15,7 +15,7 @@
 export const MDM_API_BASE = 'https://www.masterduelmeta.com/api/v1';
 export const MDM_SNAPSHOT_SCHEMA_VERSION = 1;
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-/** Weekly schedule anchor: Saturday 2026-12-05 09:00 (UTC+7) — the day auto-updates started. */
+/** Weekly schedule anchor: Saturday 2026-12-05 09:00 (UTC+7) - the day auto-updates started. */
 export const MDM_SYNC_ANCHOR_ISO = '2026-12-05T02:00:00.000Z';
 
 const DEFAULT_WINDOW_DAYS = 30;
@@ -384,17 +384,27 @@ export function buildMetaDeckSnapshot(topDecks, { passcodes, coverByDeckType = n
 }
 
 /**
- * Full network sync: fetch lists, resolve cards, aggregate into a snapshot.
+ * Full network sync: fetch lists, resolve cards, optionally verify candidate cards for bugs,
+ * and aggregate into a snapshot.
  * @param {{
  *   fetchImpl?: typeof fetch,
  *   resolveCard: (passcode: string) => GameCard | null,
+ *   verifyCards?: ((cards: GameCard[]) => Promise<{ failedPasscodes?: Set<string>, failedCards?: Array<Object> }>) | null,
  *   isBundledCard?: (card: GameCard) => boolean,
  *   nowMs?: number,
  *   windowDays?: number,
  *   limit?: number
  * }} opts
  */
-export async function syncMdmMeta({ fetchImpl = fetch, resolveCard, isBundledCard = () => false, nowMs = Date.now(), windowDays = DEFAULT_WINDOW_DAYS, limit = DEFAULT_DECK_LIMIT }) {
+export async function syncMdmMeta({
+  fetchImpl = fetch,
+  resolveCard,
+  verifyCards = null,
+  isBundledCard = () => false,
+  nowMs = Date.now(),
+  windowDays = DEFAULT_WINDOW_DAYS,
+  limit = DEFAULT_DECK_LIMIT
+}) {
   const topDecks = await fetchRecentTopDecks({ fetchImpl, nowMs, windowDays });
   // Resolve only what the top deck types (plus headroom for skipped types) can need.
   const { ranked } = rankDeckTypes(topDecks, Math.ceil(limit * 1.4));
@@ -407,8 +417,33 @@ export async function syncMdmMeta({ fetchImpl = fetch, resolveCard, isBundledCar
     }
   }
   const passcodes = await fetchCardPasscodes([...cardIds], { fetchImpl });
+
+  let safeResolveCard = resolveCard;
+  let rejectedBuggyCards = [];
+  if (typeof verifyCards === 'function') {
+    const candidateByCode = new Map();
+    for (const code of new Set(passcodes.values())) {
+      const card = resolveCard(code);
+      if (card?.id) candidateByCode.set(String(code), card);
+    }
+    const report = await verifyCards([...candidateByCode.values()]);
+    const failedCards = Array.isArray(report?.failedCards) ? report.failedCards : [];
+    const badPasscodes = report?.failedPasscodes instanceof Set
+      ? report.failedPasscodes
+      : new Set(failedCards.map((f) => String(f.passcode || '')).filter(Boolean));
+    rejectedBuggyCards = failedCards;
+    if (badPasscodes.size > 0) {
+      safeResolveCard = (code) => (badPasscodes.has(String(code)) ? null : resolveCard(code));
+    }
+  }
+
   // Pass every list so tier shares use the full sample as denominator.
-  const { decks, cards, skippedDeckTypes } = buildMetaDeckSnapshot(topDecks, { passcodes, coverByDeckType, resolveCard, limit });
+  const { decks, cards, skippedDeckTypes } = buildMetaDeckSnapshot(topDecks, {
+    passcodes,
+    coverByDeckType,
+    resolveCard: safeResolveCard,
+    limit
+  });
   if (decks.length === 0) throw new Error('MDM sync produced no playable decks');
 
   return {
@@ -418,6 +453,7 @@ export async function syncMdmMeta({ fetchImpl = fetch, resolveCard, isBundledCar
     windowDays,
     totalLists: topDecks.length,
     skippedDeckTypes,
+    rejectedBuggyCards,
     decks,
     cards: toPersistedCards(cards, isBundledCard)
   };

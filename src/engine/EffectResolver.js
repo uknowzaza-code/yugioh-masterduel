@@ -595,12 +595,12 @@ export class EffectResolver {
 
     if (cost.discardSelf) {
       engine.moveCardToZone(playerIndex, card.instanceId, 'GY', { reason: 'COST' });
-      engine.log(`💨 ${player.name} ทิ้ง "${card.nameTh}" จากมือเป็น Cost`);
+      engine.log(`${player.name} ทิ้ง "${card.nameTh}" จากมือเป็น Cost`);
     }
 
     if (cost.banishSelf) {
       engine.moveCardToZone(playerIndex, card.instanceId, 'BANISHED', { reason: 'COST' });
-      engine.log(`🌀 ${player.name} มูฟ "${card.nameTh}" ออกนอกเกมเป็น Cost`);
+      engine.log(`${player.name} มูฟ "${card.nameTh}" ออกนอกเกมเป็น Cost`);
     }
 
     if (cost.tributeSelf || cost.sendSelfToGY) {
@@ -621,19 +621,19 @@ export class EffectResolver {
         const candidate = matched || player.hand.find(c => c.instanceId !== card.instanceId);
         if (candidate) {
           engine.moveCardToZone(playerIndex, candidate.instanceId, 'GY', { reason: 'DISCARD_COST' });
-          engine.log(`💨 ${player.name} ทิ้ง "${candidate.nameTh}" จากมือเป็น Cost`);
+          engine.log(`${player.name} ทิ้ง "${candidate.nameTh}" จากมือเป็น Cost`);
         }
       }
     }
 
     if (cost.payLP) {
       player.lp = Math.max(1, player.lp - cost.payLP);
-      engine.log(`💔 ${player.name} จ่าย ${cost.payLP} LP เป็น Cost (เหลือ ${player.lp} LP)`);
+      engine.log(`${player.name} จ่าย ${cost.payLP} LP เป็น Cost (เหลือ ${player.lp} LP)`);
     }
 
     if (cost.returnSelfToExtra) {
       engine.moveCardToZone(playerIndex, card.instanceId, 'EXTRA', { reason: 'COST' });
-      engine.log(`🌀 ${player.name} นำ "${card.nameTh}" กลับเข้า Extra Deck เป็น Cost`);
+      engine.log(`${player.name} นำ "${card.nameTh}" กลับเข้า Extra Deck เป็น Cost`);
     }
 
     if (cost.banishFromGYFilter) {
@@ -642,7 +642,7 @@ export class EffectResolver {
       );
       if (gyTarget) {
         engine.moveCardToZone(playerIndex, gyTarget.instanceId, 'BANISHED', { reason: 'COST' });
-        engine.log(`🌌 ${player.name} มูฟ "${gyTarget.nameTh}" จากสุสานเป็น Cost`);
+        engine.log(`${player.name} มูฟ "${gyTarget.nameTh}" จากสุสานเป็น Cost`);
       }
     }
 
@@ -666,7 +666,7 @@ export class EffectResolver {
       for (const unit of detached) {
         unit.zone = 'GY';
         player.gy.push(unit);
-        engine.log(`🟡 ${player.name} ถอดโอเวอร์เลย์ยูนิต "${unit.nameTh}" ลงสุสาน`);
+        engine.log(`${player.name} ถอดโอเวอร์เลย์ยูนิต "${unit.nameTh}" ลงสุสาน`);
         engine.queueTriggerEffects(playerIndex, unit, 'ON_SEND_TO_GY');
       }
     }
@@ -680,18 +680,18 @@ export class EffectResolver {
     const player = engine.state.players[playerIndex];
 
     if (chainItem.negated) {
-      engine.log(`🚫 เอฟเฟคของ "${card.nameTh}" ถูกยกเลิก (Negated)!`);
+      engine.log(`เอฟเฟคของ "${card.nameTh}" ถูกยกเลิก (Negated)!`);
       return;
     }
 
     if (engine.state.negatedCardIdsThisTurn?.includes(card.id)) {
-      engine.log(`🚫 เอฟเฟคของ "${card.nameTh}" ถูกใบ้ตามชื่อการ์ดในเทิร์นนี้!`);
+      engine.log(`เอฟเฟคของ "${card.nameTh}" ถูกใบ้ตามชื่อการ์ดในเทิร์นนี้!`);
       return;
     }
 
     // If the monster on field had its effects negated by Veiler / Impermanence / Chixiao
     if ((card.zone === 'MMZ' || card.zone === 'EMZ') && card.effectsNegated) {
-      engine.log(`🚫 "${card.nameTh}" ติดสถานะใบ้เอฟเฟค เอฟเฟคจึงไร้ผล!`);
+      engine.log(`"${card.nameTh}" ติดสถานะใบ้เอฟเฟค เอฟเฟคจึงไร้ผล!`);
       return;
     }
 
@@ -700,7 +700,7 @@ export class EffectResolver {
         ['FIELD', 'CONTINUOUS', 'EQUIP'].includes(card.subType)) {
       const isStillFaceUpOnField = (card.zone === 'STZ' || card.zone === 'FIELD') && card.position !== POSITIONS.SET;
       if (!isStillFaceUpOnField) {
-        engine.log(`🚫 "${card.nameTh}" ไม่อยู่บนสนามในสภาพหงายหน้าเมื่อคลี่คลายเชน เอฟเฟคจึงไร้ผล!`);
+        engine.log(`"${card.nameTh}" ไม่อยู่บนสนามในสภาพหงายหน้าเมื่อคลี่คลายเชน เอฟเฟคจึงไร้ผล!`);
         return;
       }
     }
@@ -742,7 +742,7 @@ export class EffectResolver {
     switch (action.type) {
       case ACTION_TYPES.DRAW: {
         if (engine.state.drollLockActive) {
-          engine.log(`🔒 ติดเอฟเฟค Droll & Lock Bird — ไม่สามารถจั่วการ์ดด้วยเอฟเฟคได้ในเทิร์นนี้!`);
+          engine.log(`ติดเอฟเฟค Droll & Lock Bird - ไม่สามารถจั่วการ์ดด้วยเอฟเฟคได้ในเทิร์นนี้!`);
           break;
         }
         const count = action.count || 1;
@@ -752,7 +752,7 @@ export class EffectResolver {
 
       case ACTION_TYPES.SEARCH_DECK: {
         if (engine.state.drollLockActive) {
-          engine.log(`🔒 ติดเอฟเฟค Droll & Lock Bird — ไม่สามารถนำการ์ดจากเด็คขึ้นมือได้ในเทิร์นนี้!`);
+          engine.log(`ติดเอฟเฟค Droll & Lock Bird - ไม่สามารถนำการ์ดจากเด็คขึ้นมือได้ในเทิร์นนี้!`);
           break;
         }
         const count = action.count || 1;
@@ -770,7 +770,7 @@ export class EffectResolver {
 
           engine.moveCardToZone(playerIndex, chosen.instanceId, 'HAND', { reason: 'SEARCH' });
           player.addedFromDeckToHandThisTurn = true;
-          engine.log(`🔍 ${player.name} ค้นหา "${chosen.nameTh}" จากเด็คขึ้นมือ!`);
+          engine.log(`${player.name} ค้นหา "${chosen.nameTh}" จากเด็คขึ้นมือ!`);
         }
         engine.shuffleDeck(playerIndex);
         break;
@@ -778,7 +778,7 @@ export class EffectResolver {
 
       case ACTION_TYPES.EXCAVATE_AND_PICK: {
         if (engine.state.drollLockActive) {
-          engine.log(`🔒 ติดเอฟเฟค Droll & Lock Bird — ไม่สามารถเปิดเด็คเลือกการ์ดขึ้นมือได้ในเทิร์นนี้!`);
+          engine.log(`ติดเอฟเฟค Droll & Lock Bird - ไม่สามารถเปิดเด็คเลือกการ์ดขึ้นมือได้ในเทิร์นนี้!`);
           break;
         }
         const excavateCount = Math.min(player.deck.length, action.excavateCount || 3);
@@ -791,7 +791,7 @@ export class EffectResolver {
           const chosen = (choices.selectedCardIds && matches.find(c => c.id === choices.selectedCardIds[0])) || matches[0];
           engine.moveCardToZone(playerIndex, chosen.instanceId, 'HAND', { reason: 'EXCAVATE' });
           player.addedFromDeckToHandThisTurn = true;
-          engine.log(`🔍 ${player.name} เปิดดูการ์ดบนสุดของเด็ค ${excavateCount} ใบ และเลือก "${chosen.nameTh}" ขึ้นมือ!`);
+          engine.log(`${player.name} เปิดดูการ์ดบนสุดของเด็ค ${excavateCount} ใบ และเลือก "${chosen.nameTh}" ขึ้นมือ!`);
         }
         engine.shuffleDeck(playerIndex);
         break;
@@ -993,7 +993,7 @@ export class EffectResolver {
           const destZone = mat.zone === 'GY' ? 'BANISHED' : 'GY';
           engine.moveCardToZone(matOwner, mat.instanceId, destZone, { reason: 'FUSION_MATERIAL' });
         }
-        engine.log(`🌀 ใช้วัตถุดิบฟิวชั่น: ${materialsUsed.map(m => m.nameTh).join(' + ')}`);
+        engine.log(`ใช้วัตถุดิบฟิวชั่น: ${materialsUsed.map(m => m.nameTh).join(' + ')}`);
         fusionMonster.properlySummoned = true;
         engine.specialSummonCard(playerIndex, fusionMonster, POSITIONS.ATK, 'EXTRA');
         break;
@@ -1072,7 +1072,7 @@ export class EffectResolver {
 
         for (const t of selected) {
           engine.moveCardToZone(t.owner, t.instanceId, 'BANISHED', { reason: 'EFFECT_BANISH' });
-          engine.log(`🌌 "${t.nameTh}" ถูกนำออกนอกเกม (Banished)!`);
+          engine.log(`"${t.nameTh}" ถูกนำออกนอกเกม (Banished)!`);
           if (action.negateSameId && t.id) {
             if (!Array.isArray(engine.state.negatedCardIdsThisTurn)) {
               engine.state.negatedCardIdsThisTurn = [];
@@ -1090,7 +1090,7 @@ export class EffectResolver {
             for (const item of engine.state.chainStack) {
               if (item.card?.id === t.id && !item.negated) {
                 item.negated = true;
-                engine.log(`🛡️ "${sourceCard.nameTh}" ยกเลิกเอฟเฟคของการ์ดชื่อเดียวกับ "${t.nameTh}" ในเชน!`);
+                engine.log(`"${sourceCard.nameTh}" ยกเลิกเอฟเฟคของการ์ดชื่อเดียวกับ "${t.nameTh}" ในเชน!`);
               }
             }
           }
@@ -1126,7 +1126,7 @@ export class EffectResolver {
           const item = stack[i];
           if (item.playerIndex !== playerIndex && !item.negated) {
             item.negated = true;
-            engine.log(`🛡️ "${sourceCard.nameTh}" ยกเลิกการสั่งใช้งานเอฟเฟคของ "${item.card.nameTh}"!`);
+            engine.log(`"${sourceCard.nameTh}" ยกเลิกการสั่งใช้งานเอฟเฟคของ "${item.card.nameTh}"!`);
             if (action.destroyNegated || action.destroySource) {
               engine.destroyCard(item.playerIndex, item.card.instanceId, 'NEGATE_DESTROY');
             }
@@ -1151,7 +1151,7 @@ export class EffectResolver {
         }
 
         target.effectsNegated = true;
-        engine.log(`🔇 "${target.nameTh}" ถูกใบ้เอฟเฟคจนจบเทิร์น!`);
+        engine.log(`"${target.nameTh}" ถูกใบ้เอฟเฟคจนจบเทิร์น!`);
 
         // Also negate any active chain link from that monster
         for (const item of engine.state.chainStack) {
@@ -1203,14 +1203,14 @@ export class EffectResolver {
       case ACTION_TYPES.GAIN_LP: {
         const amount = action.amount || 500;
         player.lp += amount;
-        engine.log(`💚 ${player.name} ฟื้นฟู +${amount} LP (ปัจจุบัน ${player.lp} LP)`);
+        engine.log(`${player.name} ฟื้นฟู +${amount} LP (ปัจจุบัน ${player.lp} LP)`);
         break;
       }
 
       case ACTION_TYPES.INFLICT_DAMAGE: {
         const amount = action.amount || 500;
         opponent.lp = Math.max(0, opponent.lp - amount);
-        engine.log(`🔥 ${opponent.name} ได้รับความเสียหายเอฟเฟค -${amount} LP! (เหลือ ${opponent.lp} LP)`);
+        engine.log(`${opponent.name} ได้รับความเสียหายเอฟเฟค -${amount} LP! (เหลือ ${opponent.lp} LP)`);
         engine.checkWinCondition();
         break;
       }
@@ -1259,7 +1259,7 @@ export class EffectResolver {
           if (targetP.hand.length === 0) break;
           const cardToDiscard = targetP.hand[0];
           engine.moveCardToZone(targetPlayerIdx, cardToDiscard.instanceId, 'GY', { reason: 'EFFECT_DISCARD' });
-          engine.log(`💨 ${targetP.name} ทิ้ง "${cardToDiscard.nameTh}" จากมือลงสุสาน`);
+          engine.log(`${targetP.name} ทิ้ง "${cardToDiscard.nameTh}" จากมือลงสุสาน`);
         }
         break;
       }
@@ -1268,7 +1268,7 @@ export class EffectResolver {
         const target = action.targetSelf ? sourceCard : engine.getPlayerFieldMonsters(playerIndex)[0];
         if (target) {
           target.immuneThisTurn = true;
-          engine.log(`🛡️ "${target.nameTh}" ได้รับภูมิคุ้มกันเอฟเฟคของอีกฝ่ายจนจบเทิร์น!`);
+          engine.log(`"${target.nameTh}" ได้รับภูมิคุ้มกันเอฟเฟคของอีกฝ่ายจนจบเทิร์น!`);
         }
         break;
       }
@@ -1282,15 +1282,15 @@ export class EffectResolver {
       case ACTION_TYPES.APPLY_TURN_EFFECT: {
         if (action.maxxC) {
           player.maxxCActive = true;
-          engine.log(`🐝 [Maxx "C" Active] ทุกครั้งที่ ${opponent.name} อัญเชิญพิเศษในเทิร์นนี้ ${player.name} จะได้จั่วการ์ด 1 ใบทันที!`);
+          engine.log(`[Maxx "C" Active] ทุกครั้งที่ ${opponent.name} อัญเชิญพิเศษในเทิร์นนี้ ${player.name} จะได้จั่วการ์ด 1 ใบทันที!`);
         }
         if (action.drollLock) {
           engine.state.drollLockActive = true;
-          engine.log(`🔒 [Droll & Lock Bird] จนจบเทิร์นนี้ ผู้เล่นทั้งสองฝ่ายไม่สามารถเพิ่มการ์ดจากเด็คขึ้นมือได้อีก!`);
+          engine.log(`[Droll & Lock Bird] จนจบเทิร์นนี้ ผู้เล่นทั้งสองฝ่ายไม่สามารถเพิ่มการ์ดจากเด็คขึ้นมือได้อีก!`);
         }
         if (action.dimensionShifter) {
           engine.state.macroCosmosTurnsRemaining = 2;
-          engine.log(`🌌 [Dimension Shifter] การ์ดทุกใบที่ถูกส่งลงสุสานจะถูกนำออกนอกเกม (Banished) แทนจนจบเทิร์นหน้า!`);
+          engine.log(`[Dimension Shifter] การ์ดทุกใบที่ถูกส่งลงสุสานจะถูกนำออกนอกเกม (Banished) แทนจนจบเทิร์นหน้า!`);
         }
         break;
       }

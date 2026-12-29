@@ -1106,7 +1106,7 @@ function handleSelectBattleCmd(msg, ctx, profile) {
         return { type: OcgResponseType.SELECT_BATTLECMD, action: SelectBattleCMDAction.SELECT_BATTLE, index: bestPair.att.idx };
       }
 
-      // No clean attack right now — try a Battle Phase breaker/boost/summon chain to break the wall!
+      // No clean attack right now - try a Battle Phase breaker/boost/summon chain to break the wall!
       const bpChain = pickBattleChain(false);
       if (bpChain) return bpChain;
     }

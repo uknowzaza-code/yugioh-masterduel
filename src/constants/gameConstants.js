@@ -83,6 +83,7 @@ export const CARD_KINDS = Object.freeze({
 export const MONSTER_FRAMES = Object.freeze({
   NORMAL: 'NORMAL',     // มอนสเตอร์ปกติ (กรอบเหลือง)
   EFFECT: 'EFFECT',     // มอนสเตอร์เอฟเฟค (กรอบส้ม)
+  RITUAL: 'RITUAL',     // มอนสเตอร์พิธีกรรม (กรอบฟ้า)
   FUSION: 'FUSION',     // มอนสเตอร์ฟิวชั่น (กรอบม่วง)
   SYNCHRO: 'SYNCHRO',   // มอนสเตอร์ซิงโคร (กรอบขาว)
   XYZ: 'XYZ',           // มอนสเตอร์เอ็กシーズ (กรอบดำ)

@@ -15,7 +15,7 @@ import { decideSelectSum } from './sum.js';
 import { decidePlace } from './placement.js';
 
 /**
- * AiBrain — ชั้นตัดสินใจล้วน (Pure JS, ไม่ผูกกับ ocgcore-wasm)
+ * AiBrain - ชั้นตัดสินใจล้วน (Pure JS, ไม่ผูกกับ ocgcore-wasm)
  * รับข้อความแบบ canonical + BoardView แล้วคืนคำตัดสินใจพร้อมเหตุผล (reason)
  */
 export class AiBrain {

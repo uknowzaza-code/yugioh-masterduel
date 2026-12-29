@@ -20,7 +20,7 @@ const roleBonus = (roles) => {
   return b;
 };
 
-/** มูลค่าการ์ดฝั่งเรา (หน่วยเทียบ LP) — ใช้ตอนเลือกสังเวย/ทิ้ง/แลก */
+/** มูลค่าการ์ดฝั่งเรา (หน่วยเทียบ LP) - ใช้ตอนเลือกสังเวย/ทิ้ง/แลก */
 export function ownCardValue(card, kb) {
   if (!card) return 0;
   if (card.type & TYPE.TOKEN) return 200;

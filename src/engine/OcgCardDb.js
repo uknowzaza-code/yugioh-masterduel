@@ -308,7 +308,9 @@ export function getUiCardMeta(code) {
   const typeMask = data?.type || 0;
   const { kind, frame, subtype } = mapKindAndFrame(typeMask);
   const raceVal = Number(data?.race || 0);
-  const race = RACE_NAMES[raceVal] || local?.race || 'Unknown';
+  const race = kind === 'MONSTER'
+    ? (RACE_NAMES[raceVal] || local?.race || 'Unknown')
+    : (local?.race || null);
   const lv = data?.level || 0;
   const isXyz = frame === 'XYZ';
   const isLink = frame === 'LINK';
@@ -323,6 +325,8 @@ export function getUiCardMeta(code) {
 
   const cdbDesc = cleanCdbDescription(textRow?.desc || '');
   const wikiOrLocalDesc = local?.description ? String(local.description).replace(/\r\n/g, '\n').trim() : '';
+  const rawAtk = data?.attack ?? 0;
+  const rawDef = isLink ? 0 : (data?.defense ?? 0);
 
   const meta = {
     id: local?.id || `cdb_${numCode}`,
@@ -330,7 +334,7 @@ export function getUiCardMeta(code) {
     name: local?.name || textRow?.name || `Card #${numCode}`,
     nameTh: local?.nameTh || local?.name || textRow?.name || `Card #${numCode}`,
     description: wikiOrLocalDesc || cdbDesc || '',
-    descriptionTh: local?.descriptionTh || wikiOrLocalDesc || cdbDesc || '',
+    descriptionTh: local?.descriptionTh || wikiOrLocalDesc || cdbDesc || textRow?.name || local?.name || `Card #${numCode}`,
     kind,
     frame,
     subtype,
@@ -340,8 +344,8 @@ export function getUiCardMeta(code) {
     level: (!isXyz && !isLink) ? lv : 0,
     rank: isXyz ? lv : 0,
     linkRating: isLink ? lv : 0,
-    atk: data?.attack ?? 0,
-    def: isLink ? 0 : (data?.defense ?? 0),
+    atk: rawAtk < 0 ? 0 : rawAtk,
+    def: rawDef < 0 ? 0 : rawDef,
     isTuner: Boolean(typeMask & OcgType.TUNER),
     isPendulum: Boolean(typeMask & OcgType.PENDULUM),
     isExtraDeck: isExtra,
@@ -484,4 +488,101 @@ export function findAnnounceCardCodes(opcodes, limit = 50) {
 
   opcodeMatchCache.set(cacheKey, found);
   return found;
+}
+
+/**
+ * Search the full official YGOPro cards.cdb (+ release/prerelease CDBs) and local custom cards
+ * for the Master Duel-style Deck Editor.
+ * @param {{ query?: string, kind?: string, frame?: string, limit?: number }} [opts]
+ * @returns {Array<Object>}
+ */
+export function searchOcgCards({ query = '', kind = 'ALL', frame = 'ALL', limit = 60 } = {}) {
+  ensureDb();
+  const safeLimit = Math.max(1, Math.min(120, Number(limit) || 60));
+  const rawQuery = String(query || '').trim();
+  const upperKind = String(kind || 'ALL').toUpperCase();
+  const upperFrame = String(frame || 'ALL').toUpperCase();
+
+  const matchesFilter = (meta) => {
+    if (!meta) return false;
+    if (meta.frame === 'TOKEN') return false;
+    if (upperKind !== 'ALL' && meta.kind !== upperKind) return false;
+    if (upperFrame === 'EXTRA') {
+      if (!meta.isExtraDeck) return false;
+    } else if (upperFrame === 'MAIN') {
+      if (meta.isExtraDeck) return false;
+    } else if (upperFrame !== 'ALL') {
+      if (meta.frame !== upperFrame) return false;
+    }
+    return true;
+  };
+
+  const results = [];
+  const seenPasscodes = new Set();
+
+  // 1. Check local CARD_REGISTRY (includes custom forged cards + popular meta cards) first for instant relevance
+  const qLower = rawQuery.toLowerCase();
+  const isNumericQuery = /^\d{4,10}$/.test(rawQuery);
+  const numericCode = isNumericQuery ? Number(rawQuery) : 0;
+
+  if (isNumericQuery && numericCode > 0) {
+    const exactMeta = getUiCardMeta(numericCode);
+    if (exactMeta && matchesFilter(exactMeta)) {
+      seenPasscodes.add(Number(exactMeta.passcode));
+      results.push(exactMeta);
+    }
+  }
+
+  for (const card of CARD_REGISTRY.values()) {
+    if (results.length >= safeLimit) break;
+    const pc = Number(card.passcode || 0);
+    if (pc > 0 && seenPasscodes.has(pc)) continue;
+    if (!matchesFilter(card)) continue;
+    if (qLower) {
+      const nameHit = String(card.name || '').toLowerCase().includes(qLower)
+        || String(card.nameTh || '').toLowerCase().includes(qLower)
+        || String(card.id || '').toLowerCase().includes(qLower)
+        || String(card.passcode || '').includes(qLower);
+      const descHit = String(card.description || '').toLowerCase().includes(qLower);
+      if (!nameHit && !descHit) continue;
+    }
+    if (pc > 0) seenPasscodes.add(pc);
+    results.push(card);
+  }
+
+  if (results.length >= safeLimit) return results;
+
+  // 2. Query SQLite cards.cdb (+ extra CDBs) for ALL 13,000+ official Yu-Gi-Oh! cards
+  const likePattern = `%${rawQuery}%`;
+  const sqlWhere = rawQuery
+    ? 'WHERE (d.type & 0x4000) = 0 AND (d.type & 0x8000000) = 0 AND (t.name LIKE ? OR t.desc LIKE ? OR CAST(d.id AS TEXT) = ?)'
+    : 'WHERE (d.type & 0x4000) = 0 AND (d.type & 0x8000000) = 0';
+  const orderSql = rawQuery
+    ? 'ORDER BY CASE WHEN LOWER(t.name) = LOWER(?) THEN 0 WHEN LOWER(t.name) LIKE LOWER(?) THEN 1 WHEN LOWER(t.name) LIKE LOWER(?) THEN 2 ELSE 3 END, d.atk DESC, t.name ASC LIMIT ?'
+    : 'ORDER BY d.atk DESC, t.name ASC LIMIT ?';
+
+  const fetchBatch = Math.min(400, safeLimit * 4);
+  for (const entry of dbEntries) {
+    if (results.length >= safeLimit) break;
+    try {
+      const sql = `SELECT d.id FROM datas d JOIN texts t ON d.id = t.id ${sqlWhere} ${orderSql}`;
+      const stmt = entry.db.prepare(sql);
+      const rows = rawQuery
+        ? stmt.all(likePattern, likePattern, rawQuery, rawQuery, `${rawQuery}%`, likePattern, fetchBatch)
+        : stmt.all(fetchBatch);
+      for (const row of rows) {
+        if (results.length >= safeLimit) break;
+        const code = Number(row.id);
+        if (!code || seenPasscodes.has(code)) continue;
+        const meta = getUiCardMeta(code);
+        if (!meta || !matchesFilter(meta)) continue;
+        seenPasscodes.add(code);
+        results.push(meta);
+      }
+    } catch {
+      // Ignore individual CDB query errors
+    }
+  }
+
+  return results;
 }

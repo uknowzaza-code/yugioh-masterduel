@@ -226,6 +226,46 @@ test('committed seed snapshot is valid and every deck is fully playable', () => 
   }
 });
 
+test('syncMdmMeta excludes decklists containing buggy cards flagged by verifyCards', async () => {
+  const typeA = hex(8101);
+  const extraClean = mdmCard(250);
+  const cleanMain = [...mainIds.slice(1, 14).map((m) => entry(m, 3)), entry(extraClean, 1)];
+  const lists = [
+    list({ id: 'bug1', type: 'Alpha', typeId: typeA, main: standardMain() }),
+    list({ id: 'bug2', type: 'Alpha', typeId: typeA, main: standardMain() }),
+    list({ id: 'clean1', type: 'Alpha', typeId: typeA, main: cleanMain })
+  ];
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    let body;
+    if (u.pathname.endsWith('/top-decks')) body = u.searchParams.get('page') === '1' ? lists : [];
+    else if (u.pathname.endsWith('/deck-types')) body = [{ _id: typeA, card: extraIds[0] }];
+    else if (u.pathname.endsWith('/cards')) {
+      const ids = u.searchParams.get('_id[$in]').split(',');
+      body = ids.filter((id) => CARD_DB.has(id)).map((id) => ({ _id: id, konamiID: CARD_DB.get(id).passcode }));
+    } else throw new Error(`unexpected url ${url}`);
+    return { ok: true, status: 200, json: async () => body };
+  };
+  const buggyPasscode = CARD_DB.get(mainIds[0]).passcode;
+  const snap = await syncMdmMeta({
+    fetchImpl,
+    resolveCard,
+    verifyCards: async () => ({
+      failedPasscodes: new Set([buggyPasscode]),
+      failedCards: [{ id: `cdb_${buggyPasscode}`, passcode: buggyPasscode, name: 'Buggy Card', errors: ['Lua syntax error'] }]
+    }),
+    nowMs: Date.parse('2026-12-05T09:00:00.000Z')
+  });
+
+  assert.equal(snap.rejectedBuggyCards.length, 1);
+  assert.equal(snap.rejectedBuggyCards[0].passcode, buggyPasscode);
+  assert.equal(snap.decks.length, 1);
+  assert.ok(
+    !snap.decks[0].mainDeckRecipe.some((r) => r.id === `cdb_${buggyPasscode}`),
+    'clean fallback list must not include flagged buggy card'
+  );
+});
+
 test('lobby UI, server endpoint, and weekly GitHub Actions workflow are wired', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
@@ -236,5 +276,9 @@ test('lobby UI, server endpoint, and weekly GitHub Actions workflow are wired', 
   assert.match(server, /\/api\/meta-decks/);
   assert.match(server, /startMdmMetaScheduler\(/);
   assert.match(workflow, /cron:\s*['"]0 2 \* \* 6['"]/);
+  assert.match(workflow, /BabelCDB\.git/);
+  assert.match(workflow, /CardScripts\.git/);
   assert.match(workflow, /scripts\/sync-mdm-meta\.mjs/);
+  assert.match(workflow, /npm run validate-cards/);
+  assert.match(workflow, /tests\/cardIntegrity\.test\.js/);
 });

@@ -255,7 +255,7 @@ export function decideEffectYn(brain, msg, view) {
       return { type: 'SELECT_EFFECTYN', yes: false, reason: 'skip-sp-self-banish' };
     }
   }
-  // Baronne de Fleur Standby Tag-out — เก็บ 3000 ATK Omni-Negate ไว้บนสนาม
+  // Baronne de Fleur Standby Tag-out - เก็บ 3000 ATK Omni-Negate ไว้บนสนาม
   if (msg.code === CODE_BARONNE_DE_FLEUR && view.phase === 'standby') {
     return { type: 'SELECT_EFFECTYN', yes: false, reason: 'keep-baronne' };
   }
@@ -263,7 +263,7 @@ export function decideEffectYn(brain, msg, view) {
 }
 
 export function decideYesNo(brain, msg, view) {
-  // Replay: ถามว่าจะโจมตีต่อหรือไม่ (SYSTEM_STRING 30) — ห้ามตีต่อถ้าจะตายหรือเด้งรับดาเมจ
+  // Replay: ถามว่าจะโจมตีต่อหรือไม่ (SYSTEM_STRING 30) - ห้ามตีต่อถ้าจะตายหรือเด้งรับดาเมจ
   if (msg.desc === SYSTEM_STRING.REPLAY_CONTINUE_ATTACK) {
     const attacker = brain.plannedAttack?.attacker ? view.find(brain.plannedAttack.attacker, brain.kb) : null;
     const defenders = defenderUnits(view, brain.kb, brain.profile);

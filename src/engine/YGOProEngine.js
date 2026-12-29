@@ -801,7 +801,7 @@ export class YGOProEngine {
             }
           }
           if (confirmedNames.length > 0) {
-            this.log(`👁️ ${this.playerNames[m.player]} confirmed: ${confirmedNames.join(', ')}.`, confirmedMetas[0] || null, confirmedMetas);
+            this.log(`${this.playerNames[m.player]} confirmed: ${confirmedNames.join(', ')}.`, confirmedMetas[0] || null, confirmedMetas);
           }
           break;
         }
@@ -875,7 +875,7 @@ export class YGOProEngine {
         case OcgMessageType.WIN:
           this.winner = m.player;
           this.winReason = `Player ${m.player + 1} won (reason #${m.reason})`;
-          this.log(`🏆 ${this.playerNames[m.player] || 'Draw'} wins!`);
+          this.log(`${this.playerNames[m.player] || 'Draw'} wins!`);
           break;
         case OcgMessageType.SELECT_IDLECMD:
         case OcgMessageType.SELECT_BATTLECMD:
@@ -1505,7 +1505,7 @@ export class YGOProEngine {
       this.winner = winnerIdx;
       this.winReason = 'surrender';
       this.winReasonTh = `${loserName} ขอยอมแพ้ (Surrender)`;
-      this.log(`🏳️ ${loserName} surrendered! ${winnerName} wins.`);
+      this.log(`${loserName} surrendered! ${winnerName} wins.`);
       this._syncStateFromCore();
       return { ok: true, state: this.state };
     }

@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerRuntimeCards, applyMetaDecks, getCardById, BUILT_IN_CARDS } from '../cards/index.js';
+import { checkCardStaticHealth, checkCardsInOcgCore } from '../cards/cardBugChecker.js';
 import { getUiCardMeta } from '../engine/OcgCardDb.js';
 import {
   syncMdmMeta,
@@ -42,14 +43,28 @@ const state = { snapshot: null, syncing: false, lastError: null, nextSyncAt: nul
 
 /**
  * Resolve a passcode to a game card: local hand-authored registry first, then cards.cdb.
- * Cards missing from cards.cdb are rejected (ocgcore could not run them).
+ * Cards that fail static schema, CDB, or Lua script checks are rejected automatically.
  * @param {string} passcode
  */
 export function resolveGameCard(passcode) {
   const local = getCardById(String(passcode));
-  if (local?.id && local.passcode) return local;
-  const meta = getUiCardMeta(Number(passcode));
-  return meta?.id && meta.passcode ? meta : null;
+  const candidate = (local?.id && local.passcode) ? local : getUiCardMeta(Number(passcode));
+  if (!candidate?.id || !candidate.passcode) return null;
+  const health = checkCardStaticHealth(candidate);
+  if (!health.ok) {
+    console.warn(`[MDM Meta] Rejecting buggy card ${candidate.id} (${candidate.passcode}): ${health.errors.join('; ')}`);
+    return null;
+  }
+  return candidate;
+}
+
+/**
+ * Verify all candidate cards in `ocgcore-wasm` so any card with a Lua syntax or runtime bug
+ * is excluded before building weekly meta decks.
+ * @param {Array<Object>} cards
+ */
+export async function verifyMdmCandidateCards(cards) {
+  return checkCardsInOcgCore(cards);
 }
 
 function readSnapshotFile(file) {
@@ -108,7 +123,17 @@ export async function runMdmMetaSync() {
   if (state.syncing) return { ok: false, error: 'sync already in progress' };
   state.syncing = true;
   try {
-    const snapshot = await syncMdmMeta({ resolveCard: resolveGameCard, isBundledCard });
+    const snapshot = await syncMdmMeta({
+      resolveCard: resolveGameCard,
+      verifyCards: verifyMdmCandidateCards,
+      isBundledCard
+    });
+    if (snapshot.rejectedBuggyCards?.length > 0) {
+      console.warn(
+        `[MDM Meta] Excluded ${snapshot.rejectedBuggyCards.length} buggy card(s):`,
+        snapshot.rejectedBuggyCards.map((c) => `${c.passcode} (${c.name || c.id}): ${c.errors.join('; ')}`)
+      );
+    }
     writeSnapshotFile(MDM_CACHE_SNAPSHOT_FILE, snapshot);
     const deckCount = applySnapshot(snapshot);
     state.lastError = null;

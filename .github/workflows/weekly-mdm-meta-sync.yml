@@ -29,16 +29,19 @@ jobs:
 
       - run: npm ci
 
-      - name: Fetch ProjectIgnis card database
+      - name: Fetch ProjectIgnis card database & Lua scripts
         run: |
           mkdir -p data/ygopro
           git clone --depth 1 https://github.com/ProjectIgnis/BabelCDB.git data/ygopro/cdb
+          git clone --depth 1 https://github.com/ProjectIgnis/CardScripts.git data/ygopro/scripts
 
-      - name: Sync decks from masterduelmeta.com
+      - name: Sync decks from masterduelmeta.com (with ocgcore card bug checks)
         run: node scripts/sync-mdm-meta.mjs
 
-      - name: Verify snapshot
-        run: node --test tests/mdmMetaSync.test.js
+      - name: Verify snapshot, card schemas, Lua scripts & ocgcore integrity
+        run: |
+          npm run validate-cards
+          node --test tests/mdmMetaSync.test.js tests/cardIntegrity.test.js
 
       - name: Commit refreshed snapshot
         run: |

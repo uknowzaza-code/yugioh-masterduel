@@ -46,14 +46,14 @@ export function attackerUnits(attacks, view, kb) {
   });
 }
 
-// เป้าหมาย: ดาเมจสูงสุด (ใช้เช็ค Lethal) — ห้ามตีแพ้/ตีเด้ง/ตีตัวเองตายเปล่า
+// เป้าหมาย: ดาเมจสูงสุด (ใช้เช็ค Lethal) - ห้ามตีแพ้/ตีเด้ง/ตีตัวเองตายเปล่า
 export const lethalObjective = {
   allow: (a, d, r) => r.killDef && r.myDmg === 0,
   direct: (a) => a.atk,
   battle: (a, d, r) => r.oppDmg + 0.0001 * ((r.killDef ? d.threat : 0) - (r.killAtt ? a.value : 0)),
 };
 
-// เป้าหมาย: มูลค่ากระดาน (ดาเมจ + กำจัดภัยคุกคาม − สิ่งที่เสีย) — ห้ามตีตัวเองตาย ยกเว้นแลกตัวเล็กกับภัยคุกคามที่ใหญ่กว่ามาก
+// เป้าหมาย: มูลค่ากระดาน (ดาเมจ + กำจัดภัยคุกคาม − สิ่งที่เสีย) - ห้ามตีตัวเองตาย ยกเว้นแลกตัวเล็กกับภัยคุกคามที่ใหญ่กว่ามาก
 export const valueObjective = {
   allow: (a, d, r) => r.killDef && r.myDmg === 0 && (!r.killAtt || d.threat > a.value + 300),
   direct: (a) => a.atk,

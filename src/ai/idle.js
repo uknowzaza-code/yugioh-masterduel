@@ -119,7 +119,7 @@ function shouldSkipActivation(card, info, view, kb) {
     }
   }
 
-  // Baronne de Fleur (84815190): เอฟเฟกต์ Main Phase คือทำลาย 1 ใบในสนาม — ห้ามเปิดถ้าฝั่งตรงข้ามไม่มีการ์ดบนสนาม (กันทำลายตัวเอง!)
+  // Baronne de Fleur (84815190): เอฟเฟกต์ Main Phase คือทำลาย 1 ใบในสนาม - ห้ามเปิดถ้าฝั่งตรงข้ามไม่มีการ์ดบนสนาม (กันทำลายตัวเอง!)
   if (card.code === 84815190 && (card.location & LOC.MZONE) && oppMonsters.length === 0 && oppSt.length === 0) {
     return true;
   }

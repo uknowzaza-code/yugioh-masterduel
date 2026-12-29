@@ -7,7 +7,7 @@ import { buildBoardViewFromEngineState } from './snapshot.js';
 const CODE_INFINITE_IMPERMANENCE = 10045474;
 
 /**
- * AiPlayer — ชั้นเก็บสถานะการดูเอล (chain, hint, summon count, Imperm columns, turn/phase)
+ * AiPlayer - ชั้นเก็บสถานะการดูเอล (chain, hint, summon count, Imperm columns, turn/phase)
  * และเชื่อม AiBrain เข้ากับลูปข้อความของ ocgcore-wasm / YGOProEngine
  */
 export class AiPlayer {
