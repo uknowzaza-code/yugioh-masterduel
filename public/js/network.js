@@ -745,17 +745,17 @@ export class MultiplayerManager {
         if (iceState === 'checking') {
           this.callbacks.onP2PStatus?.({
             stage: 'ice',
-            message: '🔄 กำลังเชื่อมต่อ WebRTC ข้ามเครือข่าย (NAT Traversal)...'
+            message: 'กำลังเชื่อมต่อ WebRTC ข้ามเครือข่าย (NAT Traversal)...'
           });
         } else if (iceState === 'failed') {
           clearTimeout(this.p2pConnectTimer);
           this.p2pConnectTimer = null;
           this.callbacks.onP2PStatus?.({
             stage: 'error',
-            message: '❌ WebRTC ICE ล้มเหลว — Wi-Fi/4G สองฝั่งมี Symmetric NAT หรือ Firewall บล็อก P2P'
+            message: '❌ WebRTC ICE ล้มเหลว - Wi-Fi/4G สองฝั่งมี Symmetric NAT หรือ Firewall บล็อก P2P'
           });
           this.callbacks.onError?.(
-            'เชื่อมต่อข้าม Wi-Fi/4G ไม่สำเร็จ (NAT/Firewall บล็อก WebRTC) — กรุณาใส่ TURN Relay ใน "ตั้งค่า NAT" หรือเปิดลิงก์ผ่านโหมดเซิร์ฟเวอร์เดียวกัน'
+            'เชื่อมต่อข้าม Wi-Fi/4G ไม่สำเร็จ (NAT/Firewall บล็อก WebRTC) - กรุณาใส่ TURN Relay ใน "ตั้งค่า NAT" หรือเปิดลิงก์ผ่านโหมดเซิร์ฟเวอร์เดียวกัน'
           );
         }
       });
@@ -784,7 +784,7 @@ export class MultiplayerManager {
         this.peerConn = null;
         this.callbacks.onP2PStatus?.({
           stage: 'closed',
-          message: role === 'host' ? '🔌 ผู้เล่นอีกฝ่ายตัดการเชื่อมต่อ P2P' : '🔌 การเชื่อมต่อกับโฮสต์สิ้นสุดลง'
+          message: role === 'host' ? 'ผู้เล่นอีกฝ่ายตัดการเชื่อมต่อ P2P' : 'การเชื่อมต่อกับโฮสต์สิ้นสุดลง'
         });
         this.callbacks.onOpponentDisconnected?.(
           role === 'host' ? 'ผู้เล่นอีกฝ่ายตัดการเชื่อมต่อ P2P' : 'การเชื่อมต่อกับโฮสต์สิ้นสุดลง'

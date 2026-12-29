@@ -1,5 +1,5 @@
 /**
- * Yu-Gi-Oh! Master Duel Web — Procedural Spatial Web Audio & Adaptive BGM Engine
+ * Yu-Gi-Oh! Master Duel Web - Procedural Spatial Web Audio & Adaptive BGM Engine
  *
  * Architecture:
  * - Zero external audio files (0 KB network overhead, 0ms decode latency)

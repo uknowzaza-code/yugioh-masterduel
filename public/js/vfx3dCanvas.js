@@ -1,9 +1,9 @@
 /**
- * Yu-Gi-Oh! Master Duel Web — 60fps 3D-Projected Canvas VFX Engine
+ * Yu-Gi-Oh! Master Duel Web - 60fps 3D-Projected Canvas VFX Engine
  *
  * Technical Artist Budgets:
  * - Zero external dependencies (no Three.js CDN risk)
- * - Pre-allocated particle ring buffer (260 PC / 120 Mobile) — zero GC churn
+ * - Pre-allocated particle ring buffer (260 PC / 120 Mobile) - zero GC churn
  * - Auto-sleeping requestAnimationFrame loop (0% CPU/GPU when idle)
  * - DPR capped at 2.0 (PC) / 1.75 (Mobile)
  * - Respects prefers-reduced-motion: reduce
@@ -439,7 +439,7 @@ class Vfx3dCanvasEngine {
     this._drawStageVignette(ctx, vw, vh, fx.cx, fx.cy, 'rgba(52, 8, 56, 0.76)', env * 0.45);
     const armSteps = isMobileViewport() ? 18 : 26;
     this._drawSpiralArm(ctx, fx.cx, fx.cy, maxR, t * 5.2, 1.85, 1, '#f43f5e', 3.6, env * 0.85, armSteps);
-    this._drawSpiralArm(ctx, fx.cx, fx.cy, maxR * 0.95, t * 5.2 + Math.PI, 1.85, 1, '#8b5cf6', 3.4, env * 0.85, armSteps);
+    this._drawSpiralArm(ctx, fx.cx, fx.cy, maxR * 0.95, t * 5.2 + Math.PI, 1.85, 1, '#9333ea', 3.4, env * 0.85, armSteps);
     this._drawSpiralArm(ctx, fx.cx, fx.cy, maxR * 0.78, -t * 6.4 + 0.8, 1.4, -1, '#e879f9', 2.4, env * 0.78, armSteps);
 
     // Beat 2: Orbiting material fusion spirit wisps collapsing into a white-hot singularity

@@ -35,11 +35,11 @@ export function generateProceduralCardSvg(card) {
     const theme = ATTRIBUTE_THEMES[card.attribute] || ATTRIBUTE_THEMES.DARK;
     bg1 = theme.bg1;
     bg2 = theme.bg2;
-    symbol = card.race === 'Dragon' ? '🐉'
-      : card.race === 'Spellcaster' ? '🪄'
-      : card.race === 'Warrior' ? '⚔️'
-      : card.race === 'Wyrm' ? '🐲'
-      : card.race === 'Machine' ? '🤖'
+    symbol = card.race === 'Dragon' ? '◈'
+      : card.race === 'Spellcaster' ? '✦'
+      : card.race === 'Warrior' ? '◆'
+      : card.race === 'Wyrm' ? '◇'
+      : card.race === 'Machine' ? '▲'
       : '★';
   }
 
@@ -85,6 +85,10 @@ export function getCardArtUrl(card) {
   if (!card) return '';
   if (card.artUrl) return card.artUrl;
   if (card.passcode) {
+    if (typeof window !== 'undefined' && /^https?:$/i.test(window.location?.protocol || '')) {
+      const sameOrigin = getSameOriginCardArtUrl(card);
+      if (sameOrigin) return sameOrigin;
+    }
     const normalizedPasscode = /^\d+$/.test(String(card.passcode))
       ? String(Number(card.passcode))
       : String(card.passcode);
@@ -125,7 +129,7 @@ export function getCardSubHeaderBadge(card, lang = 'th') {
           CONTINUOUS: 'Continuous ∞',
           EQUIP: 'Equip ✚',
           FIELD: 'Field Spell ❖',
-          RITUAL: 'Ritual 🕯️'
+          RITUAL: 'Ritual '
         }
       : {
           NORMAL: 'เวทมนตร์ปกติ',
@@ -133,7 +137,7 @@ export function getCardSubHeaderBadge(card, lang = 'th') {
           CONTINUOUS: 'เวทต่อเนื่อง ∞',
           EQUIP: 'เวทสวมใส่ ✚',
           FIELD: 'เวทสนาม ❖',
-          RITUAL: 'เวทพิธีกรรม 🕯️'
+          RITUAL: 'เวทพิธีกรรม '
         };
     return subMap[card.subType || card.subtype] || 'SPELL CARD';
   }
@@ -158,7 +162,7 @@ export function getCardSubHeaderBadge(card, lang = 'th') {
     return `LINK-${card.linkRating}`;
   }
   const lv = card.currentLevel ?? card.level ?? 4;
-  return `${card.isTuner ? (lang === 'en' ? '🎵 Tuner ' : '🎵 จูนเนอร์ ') : ''}★ Lv.${lv}`;
+  return `${card.isTuner ? (lang === 'en' ? 'Tuner ' : 'จูนเนอร์ ') : ''}★ Lv.${lv}`;
 }
 
 /**

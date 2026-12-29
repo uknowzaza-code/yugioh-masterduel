@@ -7,18 +7,18 @@ export const PLAYMATS = [
   {
     id: 'ruins',
     cssClass: 'playmat-ruins',
-    nameTh: 'ซากวิหารโบราณ',
-    nameEn: 'Ancient Forest Ruins',
-    icon: '🏛️',
-    swatch: 'linear-gradient(135deg, #4d6b2d, #6b6b5c)',
-    borderAccent: '#eab308'
+    nameTh: 'วิหารโบราณพันปี',
+    nameEn: 'Ancient Duel Sanctuary',
+    icon: '◆',
+    swatch: 'linear-gradient(135deg, #2b3124, #c99738)',
+    borderAccent: '#d4a644'
   },
   {
     id: 'cyber',
     cssClass: 'playmat-cyber',
     nameTh: 'วิหารไซเบอร์บลูอายส์',
     nameEn: 'Cyber Sanctuary',
-    icon: '💠',
+    icon: '◇',
     swatch: 'linear-gradient(135deg, #0284c7, #0f172a)',
     borderAccent: '#38bdf8'
   },
@@ -27,7 +27,7 @@ export const PLAYMATS = [
     cssClass: 'playmat-arcane',
     nameTh: 'วงแหวนจอมเวทดำ',
     nameEn: 'Arcane Spell Circle',
-    icon: '🔮',
+    icon: '◈',
     swatch: 'linear-gradient(135deg, #7e22ce, #1e1b4b)',
     borderAccent: '#c084fc'
   },
@@ -36,7 +36,7 @@ export const PLAYMATS = [
     cssClass: 'playmat-swordsoul',
     nameTh: 'ยอดเขาโซวซูลหยก',
     nameEn: 'Swordsoul Jade Peak',
-    icon: '🏔️',
+    icon: '▲',
     swatch: 'linear-gradient(135deg, #0f766e, #134e4a)',
     borderAccent: '#2dd4bf'
   },
@@ -45,7 +45,7 @@ export const PLAYMATS = [
     cssClass: 'playmat-crimson',
     nameTh: 'อเวจีตราบาปสีชาด',
     nameEn: 'Branded Crimson Abyss',
-    icon: '🔥',
+    icon: '✦',
     swatch: 'linear-gradient(135deg, #9f1239, #2a0a18)',
     borderAccent: '#fb7185'
   }
@@ -79,9 +79,12 @@ export function getPlaymatById(playmatId) {
  */
 export function getPlaymatBackgroundUrl(playmatId) {
   const id = getPlaymatById(playmatId).id;
+  if (id === 'ruins') {
+    return "url('/assets/textures/sanctuary_playmat.webp')";
+  }
   let svg = '';
 
-  if (id === 'ruins') {
+  if (id === 'ruins_legacy') {
     // Iconic Master Duel Forest Ruins stone temple ground + moss + stone divider beam
     svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" preserveAspectRatio="none">
       <defs>

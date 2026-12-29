@@ -1,5 +1,5 @@
 /**
- * Yu-Gi-Oh! Master Duel Web — Original Multi-Beat Summon Cinematics Orchestrator
+ * Yu-Gi-Oh! Master Duel Web - Original Multi-Beat Summon Cinematics Orchestrator
  *
  * Coordinates full-stage canvas rituals (Ritual, Fusion, Synchro, Xyz) with
  * card slam timing, material convergence trails, and spatial Web Audio cues.
@@ -33,7 +33,7 @@ export const SUMMON_CINEMATIC_SPECS = Object.freeze({
     slamDelayMs: 650,
     accent: '#e879f9',
     secondary: '#f43f5e',
-    glow: '#8b5cf6',
+    glow: '#9333ea',
     stageEffect: 'fusionVortexStage'
   }),
   SYNCHRO: Object.freeze({
