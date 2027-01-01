@@ -161,7 +161,16 @@ export const I18N_STRINGS = {
     metaSyncWeeklyPrefix: 'อัปเดตอัตโนมัติทุกสัปดาห์จาก Master Duel Meta',
     metaSyncSnapshotPrefix: 'ฐานข้อมูลเด็ค Master Duel Meta',
     metaSyncUpdatedLabel: 'อัปเดตล่าสุด',
-    metaSyncNextLabel: 'รอบถัดไป'
+    metaSyncNextLabel: 'รอบถัดไป',
+    cutInRailOnce: 'คัตอิน: ครั้งแรก',
+    cutInRailAlways: 'คัตอิน: ทุกครั้ง',
+    cutInRailOff: 'คัตอิน: ปิด',
+    cutInMenuOnce: 'บอสคัตอิน: ครั้งแรกต่อดูเอล',
+    cutInMenuAlways: 'บอสคัตอิน: ทุกครั้งที่อัญเชิญ',
+    cutInMenuOff: 'บอสคัตอิน: ปิด',
+    cutInToggleTitle: 'สลับโหมดบอสคัตอิน (ครั้งแรก / ทุกครั้ง / ปิด)',
+    previewCutInBtn: 'ทดสอบคัตอิน',
+    previewCutInNoMonster: 'เด็คนี้ไม่มีมอนสเตอร์สำหรับแสดงบอสคัตอิน'
   },
   en: {
     subtitle: '50 Master Duel Meta Decks • Authentic Chain System • Cross-Device Multiplayer',
@@ -321,7 +330,16 @@ export const I18N_STRINGS = {
     metaSyncWeeklyPrefix: 'Auto-updates weekly from Master Duel Meta',
     metaSyncSnapshotPrefix: 'Master Duel Meta Snapshot',
     metaSyncUpdatedLabel: 'Updated',
-    metaSyncNextLabel: 'Next'
+    metaSyncNextLabel: 'Next',
+    cutInRailOnce: 'Cut-In: 1st',
+    cutInRailAlways: 'Cut-In: All',
+    cutInRailOff: 'Cut-In: Off',
+    cutInMenuOnce: 'Boss Cut-In: First Summon',
+    cutInMenuAlways: 'Boss Cut-In: Every Summon',
+    cutInMenuOff: 'Boss Cut-In: OFF',
+    cutInToggleTitle: 'Cycle Boss Cut-In Mode (First Summon / Every Summon / Off)',
+    previewCutInBtn: 'Preview Cut-In',
+    previewCutInNoMonster: 'No monster card available in this deck to preview a Boss Cut-In.'
   }
 };
 

@@ -1119,10 +1119,103 @@ class Vfx3dCanvasEngine {
       this._renderTributePillarStage(ctx, fx, t, vw, vh);
     } else if (fx.type === 'lethalFinisherStage') {
       this._renderLethalFinisherStage(ctx, fx, t, vw, vh);
+    } else if (fx.type === 'bossCutInStage') {
+      this._renderBossCutInStage(ctx, fx, t, vw, vh);
+    }
+  }
+
+  _renderBossCutInStage(ctx, fx, t, vw, vh) {
+    const env = t < 0.1 ? t / 0.1 : (t > 0.82 ? (1 - t) / 0.18 : 1);
+    if (env <= 0.005) return;
+
+    const cx = Number.isFinite(fx.cx) ? fx.cx : vw * 0.5;
+    const cy = Number.isFinite(fx.cy) ? fx.cy : vh * 0.46;
+
+    // 1. Subtle warm-obsidian atmospheric vignette framing the battlefield
+    this._drawStageVignette(ctx, vw, vh, cx, cy, 'rgba(8, 6, 4, 0.72)', env * 0.34);
+
+    // 2. High-velocity diagonal luminous speed-streaks & gold embers behind the DOM cutout
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.1135); // Matches -6.5deg CSS slash ribbon
+    const bandHalfH = Math.max(64, Math.min(130, vh * 0.155));
+    const lineCount = isMobileViewport() ? 10 : 20;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < lineCount; i++) {
+      const seed = (i * 0.6180339887) % 1;
+      const ly = (seed - 0.5) * bandHalfH * 2.15;
+      const speed = 1.35 + (i % 4) * 0.42;
+      const offset = ((t * speed + seed) % 1.45) - 0.725;
+      const lx = offset * vw * 1.18;
+      const len = 85 + (i % 5) * 58;
+      const streakGrad = ctx.createLinearGradient(lx - len * 0.5, ly, lx + len * 0.5, ly);
+      const midCol = i % 3 === 0 ? '#fef3c7' : (i % 2 === 0 ? fx.color : '#f5c542');
+      streakGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      streakGrad.addColorStop(0.5, midCol);
+      streakGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.globalAlpha = env * (i % 3 === 0 ? 0.58 : 0.34);
+      ctx.strokeStyle = streakGrad;
+      ctx.lineWidth = i % 4 === 0 ? 2.8 : 1.4;
+      ctx.beginPath();
+      ctx.moveTo(lx - len * 0.5, ly);
+      ctx.lineTo(lx + len * 0.5, ly);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. Soft radial gold-accent impact pulse on entrance only (no flat wireframe polygons)
+    if (t < 0.34) {
+      const bt = t / 0.34;
+      const rad = 40 + easeOutExpo(bt) * Math.max(180, Math.min(vw, vh) * 0.42);
+      ctx.save();
+      ctx.globalAlpha = (1 - bt) * 0.36;
+      const glow = ctx.createRadialGradient(cx, cy, rad * 0.25, cx, cy, rad);
+      glow.addColorStop(0, 'rgba(254, 243, 199, 0.75)');
+      glow.addColorStop(0.55, fx.color);
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, TWO_PI);
+      ctx.fill();
+      ctx.restore();
     }
   }
 
   // ==================== PUBLIC VFX TRIGGERS ====================
+
+  playBossCutInStage3d(accentColor = '#f5c542', secondaryColor = '#d97706', cx = null, cy = null) {
+    if (prefersReducedMotion()) return;
+    const vw = this.width || (typeof window !== 'undefined' ? window.innerWidth : 1280) || 1280;
+    const vh = this.height || (typeof window !== 'undefined' ? window.innerHeight : 720) || 720;
+    const safeCx = Number.isFinite(cx) ? cx : vw * 0.5;
+    const safeCy = Number.isFinite(cy) ? cy : vh * 0.46;
+    const accent = typeof accentColor === 'string' && accentColor.trim() ? accentColor : '#f5c542';
+    const secondary = typeof secondaryColor === 'string' && secondaryColor.trim() ? secondaryColor : '#d97706';
+
+    this.effects.push({
+      type: 'bossCutInStage',
+      cx: safeCx,
+      cy: safeCy,
+      color: accent,
+      secondary,
+      age: 0,
+      life: 1.65
+    });
+    this.effects.push({
+      type: 'stageFlash',
+      cx: safeCx,
+      cy: safeCy,
+      color: accent,
+      secondary: '#f5c542',
+      isBoss: true,
+      age: 0,
+      life: 0.28
+    });
+    const isCompact = isMobileViewport();
+    this._spawnBurst3d(safeCx, safeCy, isCompact ? 18 : 30, accent, { speed: 300, size: 3.4, life: 1.0, shape: 'spark' });
+    this._spawnBurst3d(safeCx, safeCy, isCompact ? 12 : 20, '#f5c542', { speed: 225, size: 3.0, life: 1.15, shape: 'shard' });
+    this._wake();
+  }
 
   playSummonSlam3d(cx, cy, color = '#38bdf8') {
     if (prefersReducedMotion()) return;

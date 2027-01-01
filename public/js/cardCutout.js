@@ -8,10 +8,14 @@ import { getCardArtUrl, getSameOriginCardArtUrl } from './cardArt.js';
 
 const MAX_CUTOUT_CACHE_ENTRIES = 96;
 const MAX_CUTOUT_DIMENSION = 320;
+const MAX_BOSS_CUTOUT_CACHE_ENTRIES = 32;
+const MAX_BOSS_CUTOUT_DIMENSION = 512;
 const IMAGE_LOAD_TIMEOUT_MS = 8000;
 
 const cutoutCache = new Map();
 const cutoutInFlight = new Map();
+const bossCutoutCache = new Map();
+const bossCutoutInFlight = new Map();
 
 function clamp01(v) {
   return v < 0 ? 0 : (v > 1 ? 1 : v);
@@ -339,24 +343,24 @@ export function removeCardBackgroundRgba(rgba, width, height, options = {}) {
   };
 }
 
-function getCachedCutout(passcode) {
-  const value = cutoutCache.get(passcode);
+function getCachedEntry(cache, passcode) {
+  const value = cache.get(passcode);
   if (!value) return null;
-  cutoutCache.delete(passcode);
-  cutoutCache.set(passcode, value);
+  cache.delete(passcode);
+  cache.set(passcode, value);
   return value;
 }
 
-function setCachedCutout(passcode, dataUrl) {
-  if (cutoutCache.has(passcode)) {
-    cutoutCache.delete(passcode);
-  } else if (cutoutCache.size >= MAX_CUTOUT_CACHE_ENTRIES) {
-    const oldestKey = cutoutCache.keys().next().value;
+function setCachedEntry(cache, maxEntries, passcode, dataUrl) {
+  if (cache.has(passcode)) {
+    cache.delete(passcode);
+  } else if (cache.size >= maxEntries) {
+    const oldestKey = cache.keys().next().value;
     if (oldestKey !== undefined) {
-      cutoutCache.delete(oldestKey);
+      cache.delete(oldestKey);
     }
   }
-  cutoutCache.set(passcode, dataUrl);
+  cache.set(passcode, dataUrl);
 }
 
 function loadSameOriginImage(url) {
@@ -386,11 +390,20 @@ function loadSameOriginImage(url) {
   });
 }
 
-async function generateCutoutDataUrlForPasscode(sameOriginUrl, passcode) {
-  const cached = getCachedCutout(passcode);
+async function generateCutoutDataUrlForPasscode(
+  sameOriginUrl,
+  passcode,
+  {
+    maxDimension = MAX_CUTOUT_DIMENSION,
+    cache = cutoutCache,
+    inFlight = cutoutInFlight,
+    maxCacheEntries = MAX_CUTOUT_CACHE_ENTRIES
+  } = {}
+) {
+  const cached = getCachedEntry(cache, passcode);
   if (cached) return cached;
 
-  let pending = cutoutInFlight.get(passcode);
+  let pending = inFlight.get(passcode);
   if (!pending) {
     pending = (async () => {
       const img = await loadSameOriginImage(sameOriginUrl);
@@ -398,7 +411,7 @@ async function generateCutoutDataUrlForPasscode(sameOriginUrl, passcode) {
       const srcH = img.naturalHeight || img.height || 0;
       if (srcW <= 0 || srcH <= 0) return null;
 
-      const scale = Math.min(1, MAX_CUTOUT_DIMENSION / Math.max(srcW, srcH));
+      const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
       const targetW = Math.max(1, Math.round(srcW * scale));
       const targetH = Math.max(1, Math.round(srcH * scale));
 
@@ -416,13 +429,13 @@ async function generateCutoutDataUrlForPasscode(sameOriginUrl, passcode) {
 
       const dataUrl = canvas.toDataURL('image/png');
       if (dataUrl) {
-        setCachedCutout(passcode, dataUrl);
+        setCachedEntry(cache, maxCacheEntries, passcode, dataUrl);
       }
       return dataUrl || null;
     })().finally(() => {
-      cutoutInFlight.delete(passcode);
+      inFlight.delete(passcode);
     });
-    cutoutInFlight.set(passcode, pending);
+    inFlight.set(passcode, pending);
   }
 
   return pending;
@@ -450,4 +463,95 @@ export async function getCutoutArtDataUrl(card, fallbackUrl = null) {
   } catch {
     return resolveFallback();
   }
+}
+
+/**
+ * Synchronous lookup for a pre-warmed 512px (or 320px fallback) transparent boss cutout.
+ * Returns null if not yet cached so callers can fall back immediately and swap seamlessly.
+ * @param {object} card
+ * @returns {string|null}
+ */
+export function getCachedBossCutoutUrl(card) {
+  try {
+    const sameOriginUrl = getSameOriginCardArtUrl(card);
+    if (!sameOriginUrl) return null;
+    const passcode = sameOriginUrl.slice('/api/card-art/'.length);
+    return getCachedEntry(bossCutoutCache, passcode) || getCachedEntry(cutoutCache, passcode) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Generate a sharper 512px transparent cutout PNG specifically for Full-Stage Boss Cut-Ins.
+ * Falls back cleanly to standard card art when offline or outside a browser environment.
+ * @param {object} card
+ * @param {string|null} [fallbackUrl=null]
+ * @returns {Promise<string>}
+ */
+export async function getBossCutoutArtDataUrl(card, fallbackUrl = null) {
+  const resolveFallback = () => fallbackUrl || getCardArtUrl(card) || '';
+  try {
+    const sameOriginUrl = getSameOriginCardArtUrl(card);
+    if (!sameOriginUrl) {
+      return resolveFallback();
+    }
+    if (typeof document === 'undefined' || typeof Image === 'undefined') {
+      return resolveFallback();
+    }
+    const passcode = sameOriginUrl.slice('/api/card-art/'.length);
+    const dataUrl = await generateCutoutDataUrlForPasscode(sameOriginUrl, passcode, {
+      maxDimension: MAX_BOSS_CUTOUT_DIMENSION,
+      cache: bossCutoutCache,
+      inFlight: bossCutoutInFlight,
+      maxCacheEntries: MAX_BOSS_CUTOUT_CACHE_ENTRIES
+    });
+    return dataUrl || resolveFallback();
+  } catch {
+    return resolveFallback();
+  }
+}
+
+/**
+ * Silently pre-warms high-resolution 512px cutouts for active decks' Boss & Ace cards
+ * during idle slices at duel start so the very first Boss Cut-In bursts with zero pop-in.
+ * @param {Array<object>} cards
+ * @param {{ maxCount?: number }} [opts]
+ */
+export function prewarmBossCutouts(cards, { maxCount = 6 } = {}) {
+  if (!Array.isArray(cards) || cards.length === 0) return;
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return;
+
+  const seenPasscodes = new Set();
+  const queue = [];
+  for (const card of cards) {
+    if (!card) continue;
+    const sameOriginUrl = getSameOriginCardArtUrl(card);
+    if (!sameOriginUrl) continue;
+    const passcode = sameOriginUrl.slice('/api/card-art/'.length);
+    if (!passcode || seenPasscodes.has(passcode)) continue;
+    seenPasscodes.add(passcode);
+    if (bossCutoutCache.has(passcode)) continue;
+    queue.push(card);
+    if (queue.length >= maxCount) break;
+  }
+  if (queue.length === 0) return;
+
+  const scheduleNext = (idx) => {
+    if (idx >= queue.length) return;
+    const run = () => {
+      getBossCutoutArtDataUrl(queue[idx]).catch(() => {}).finally(() => {
+        if (idx + 1 < queue.length) {
+          setTimeout(() => scheduleNext(idx + 1), 90);
+        }
+      });
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 1400 });
+    } else {
+      setTimeout(run, 120);
+    }
+  };
+
+  setTimeout(() => scheduleNext(0), 220);
 }

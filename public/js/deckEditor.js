@@ -20,6 +20,7 @@ import {
 } from '/src/cards/banlist.js';
 import { buildYdkeUrl } from '/src/cards/ydke.js';
 import { getCardArtUrl, generateProceduralCardSvg } from './cardArt.js';
+import { launchBossCutInStage } from './bossCutIn.js';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -175,6 +176,7 @@ export function createDeckEditorController({ getLang, onDeckSaved, showToast }) 
         <button type="button" class="btn-secondary btn-sm" id="de-insp-add-side" ${copies >= maxCopies ? 'disabled' : ''}>+ Side</button>
         <button type="button" class="btn-secondary btn-sm" id="de-insp-rem" ${copies <= 0 ? 'disabled' : ''}>- Remove</button>
         <button type="button" class="btn-mini" id="de-insp-cover" ${copies <= 0 || isCover ? 'disabled' : ''}>${isCover ? 'Cover Art' : 'Set Cover'}</button>
+        ${card.kind === 'MONSTER' ? '<button type="button" class="btn-mini btn-cutin-preview" id="de-insp-preview-cutin" title="Preview Full-Stage Boss Cut-In for this monster">Preview Cut-In</button>' : ''}
       </div>
       <div class="de-insp-desc">${escapeHtml(card.description || card.descriptionTh || 'No effect text.')}</div>
     `;
@@ -191,6 +193,13 @@ export function createDeckEditorController({ getLang, onDeckSaved, showToast }) 
       state.coverCardId = card.id;
       renderDeckPanes();
       renderInspector();
+    });
+    box.querySelector('#de-insp-preview-cutin')?.addEventListener('click', () => {
+      launchBossCutInStage(card, {
+        forcePreview: true,
+        isDeckAce: isCover,
+        cameraPunch: false
+      });
     });
   }
 

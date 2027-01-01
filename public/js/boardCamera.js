@@ -19,8 +19,8 @@ import {
   resetCamera,
   shouldScheduleAutoReturn,
   updateCameraDefaults
-} from '/js/boardCameraState.js';
-import { t } from '/js/i18n.js';
+} from './boardCameraState.js';
+import { t } from './i18n.js';
 
 const CLICK_SUPPRESS_MS = 200;
 
@@ -77,6 +77,79 @@ let resetTransitionTimer = null;
 let configuredAutoReturnMs = DEFAULT_AUTO_RETURN_MS;
 let autoReturnTimer = null;
 let isBoardDragging = false;
+let activeBossPunchAnim = null;
+
+function cancelBossCameraPunch() {
+  if (!activeBossPunchAnim) return;
+  try {
+    activeBossPunchAnim.cancel();
+  } catch {
+    // ignore animation cancel errors
+  }
+  activeBossPunchAnim = null;
+}
+
+/**
+ * Smooth cinematic 3D camera zoom-punch toward a summoned Boss monster's zone.
+ * Composes via individual `translate` / `scale` WAAPI tracks so the player's
+ * custom orbit, tilt, pan, and zoom (`--board-*` transform vars) are never overwritten.
+ * @param {DOMRect|null} [targetRect=null]
+ * @param {{ durationMs?: number, zoomBoost?: number }} [opts]
+ * @returns {boolean}
+ */
+export function triggerBossCameraPunch(targetRect = null, opts = {}) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+  if (isBoardDragging || !isBoardCameraActive()) return false;
+  const playmatEl = document.getElementById('playmat-container');
+  if (!playmatEl || typeof playmatEl.animate !== 'function') return false;
+
+  const isCompact = (window.innerWidth || 1280) < 768;
+  const zoomBoost = Number.isFinite(opts.zoomBoost)
+    ? Math.max(1.02, Math.min(1.12, opts.zoomBoost))
+    : (isCompact ? 1.045 : 1.072);
+  const durationMs = Number.isFinite(opts.durationMs) ? Math.max(450, opts.durationMs) : 1180;
+
+  let shiftX = 0;
+  let shiftY = isCompact ? -6 : -10;
+  if (targetRect && Number.isFinite(targetRect.left) && Number.isFinite(targetRect.width)) {
+    const playRect = playmatEl.getBoundingClientRect?.();
+    if (playRect && playRect.width > 0 && playRect.height > 0) {
+      const slotCx = targetRect.left + targetRect.width * 0.5;
+      const slotCy = targetRect.top + targetRect.height * 0.5;
+      const playCx = playRect.left + playRect.width * 0.5;
+      const playCy = playRect.top + playRect.height * 0.5;
+      const normX = Math.max(-1, Math.min(1, (slotCx - playCx) / (playRect.width * 0.5)));
+      const normY = Math.max(-1, Math.min(1, (slotCy - playCy) / (playRect.height * 0.5)));
+      const maxShiftX = isCompact ? 14 : 26;
+      const maxShiftY = isCompact ? 10 : 18;
+      shiftX = -normX * maxShiftX;
+      shiftY = -normY * maxShiftY;
+    }
+  }
+
+  cancelBossCameraPunch();
+  const settleScale = (1 + (zoomBoost - 1) * 0.58).toFixed(3);
+  const peakScale = zoomBoost.toFixed(3);
+  const anim = playmatEl.animate(
+    [
+      { translate: '0px 0px', scale: '1' },
+      { translate: `${shiftX.toFixed(1)}px ${shiftY.toFixed(1)}px`, scale: peakScale, offset: 0.17 },
+      { translate: `${(shiftX * 0.72).toFixed(1)}px ${(shiftY * 0.72).toFixed(1)}px`, scale: settleScale, offset: 0.62 },
+      { translate: '0px 0px', scale: '1' }
+    ],
+    {
+      duration: durationMs,
+      easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+    }
+  );
+  activeBossPunchAnim = anim;
+  anim.finished?.catch(() => {}).finally(() => {
+    if (activeBossPunchAnim === anim) {
+      activeBossPunchAnim = null;
+    }
+  });
+  return true;
+}
 
 function cancelAutoReturn() {
   if (autoReturnTimer !== null) {
@@ -297,6 +370,7 @@ export function setBoardCameraZoom(targetScale, { announce = false } = {}) {
 
 export function resetBoardCamera({ announce = false } = {}) {
   cancelAutoReturn();
+  cancelBossCameraPunch();
   if (typeof activeDragAbort === 'function') {
     activeDragAbort();
   }
@@ -747,6 +821,7 @@ export function initBoardCamera({
   const destroy = () => {
     isDestroyed = true;
     cancelAutoReturn();
+    cancelBossCameraPunch();
     if (typeof activeDragAbort === 'function') {
       activeDragAbort();
     }

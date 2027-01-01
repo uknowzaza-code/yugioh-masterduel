@@ -373,19 +373,33 @@ class MasterDuelAudioEngine {
     }
 
     if (isBoss) {
-      this.playBossCutIn();
+      this.playBossCutIn(k, xOrRect);
     }
   }
 
-  playBossCutIn() {
-    // Deep cinematic brass-like fifth chord + sub drop (4 voices on mobile, 5 on PC)
+  playBossCutIn(frame = 'MAIN', xOrRect = null) {
+    // Deep cinematic Sanctuary brass fifth chord + sub drop + shimmer (4 voices on mobile, 5 on PC)
     const isMobile = this.maxVoices <= 10;
-    this._osc({ freq: 92, endFreq: 34, duration: 0.56, delay: 0.38, type: 'sine', gain: 0.26, attack: 0.006, priority: 2 });
-    this._osc({ freq: 146.83, duration: 0.74, delay: 0.36, type: 'sawtooth', gain: 0.055, attack: 0.04, filterFreq: 1350, filterQ: 1.4, pan: -0.25, priority: 1 });
-    this._osc({ freq: 220, duration: 0.74, delay: 0.385, type: 'sawtooth', gain: 0.05, attack: 0.04, filterFreq: 1350, filterQ: 1.4, pan: 0.25, priority: 1 });
-    this._noise({ duration: 0.34, delay: 0.32, gain: 0.11, filterType: 'bandpass', freq: 1100, endFreq: 3800, Q: 1.6, priority: 1 });
+    const pan = this.xToPan(xOrRect);
+    const normFrame = String(frame || 'MAIN').toUpperCase();
+    const rootByFrame = {
+      FUSION: 138.59,   // C#3 dark arcane
+      SYNCHRO: 164.81,  // E3 heroic soaring
+      XYZ: 130.81,      // C3 deep cosmic
+      LINK: 174.61,     // F3 crisp cybernetic
+      RITUAL: 155.56,   // Eb3 ceremonial sacred
+      TRIBUTE: 146.83,  // D3 imperial gold
+      MAIN: 146.83
+    };
+    const root = rootByFrame[normFrame] || 146.83;
+    const fifth = root * 1.4983;
+    const octave = root * 2;
+    this._osc({ freq: 96, endFreq: 32, duration: 0.62, delay: 0.04, type: 'sine', gain: 0.27, attack: 0.005, pan, priority: 2 });
+    this._osc({ freq: root, duration: 0.84, delay: 0.03, type: 'sawtooth', gain: 0.056, attack: 0.045, filterFreq: 1420, filterQ: 1.5, pan: clamp(pan - 0.24, -0.65, 0.65), priority: 1 });
+    this._osc({ freq: fifth, duration: 0.84, delay: 0.055, type: 'sawtooth', gain: 0.052, attack: 0.045, filterFreq: 1480, filterQ: 1.5, pan: clamp(pan + 0.24, -0.65, 0.65), priority: 1 });
+    this._noise({ duration: 0.36, delay: 0.01, gain: 0.115, filterType: 'bandpass', freq: 1150, endFreq: 4200, Q: 1.6, pan, priority: 1 });
     if (!isMobile) {
-      this._osc({ freq: 293.66, duration: 0.74, delay: 0.41, type: 'sawtooth', gain: 0.045, attack: 0.04, filterFreq: 1350, filterQ: 1.4, pan: 0, priority: 1 });
+      this._osc({ freq: octave, duration: 0.78, delay: 0.08, type: 'triangle', gain: 0.052, attack: 0.02, filterFreq: 2400, filterQ: 1.2, pan, priority: 1 });
     }
   }
 
@@ -543,7 +557,7 @@ class MasterDuelAudioEngine {
       case 'summon.link': this.playSummon('LINK', pos, Boolean(safeOpts.isBoss)); return true;
       case 'summon.ritual': this.playSummon('RITUAL', pos, Boolean(safeOpts.isBoss)); return true;
       case 'summon.pendulum': this.playSummon('PENDULUM', pos, Boolean(safeOpts.isBoss)); return true;
-      case 'boss.cutin': this.playBossCutIn(); return true;
+      case 'boss.cutin': this.playBossCutIn(safeOpts.frame || 'MAIN', pos); return true;
       case 'chain.link': this.playChainAlert(safeOpts.link || 1, pos); return true;
       case 'spell.activate': this.playSpellActivate(pos); return true;
       case 'trap.activate': this.playTrapActivate(pos); return true;

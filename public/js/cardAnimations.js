@@ -13,6 +13,12 @@ import { sfx } from '/js/audioEngine.js';
 import { SUMMON_CINEMATIC_SPECS, playSummonCinematic } from './summonCinematics.js';
 import { isBattleEventLethal } from './lethalAttack.js';
 import { t } from './i18n.js';
+import {
+  launchBossCutInStage,
+  shouldTriggerBossCutIn,
+  isBossCutInEligible,
+  clearActiveBossCutIn
+} from './bossCutIn.js';
 
 export { isBossMonster, resolveCardAnimationProfile };
 
@@ -90,6 +96,7 @@ export function clearDuelVfxLayer() {
   }
   activeVfxTimers.clear();
   vfx3d.clearVfx3d();
+  clearActiveBossCutIn();
   if (typeof document === 'undefined') return;
   const layer = document.getElementById('duel-vfx-layer');
   if (!layer) return;
@@ -500,48 +507,16 @@ function animateCardSlam(cardEl, delay = 0, frameBudget = null, isHeavy = false)
   );
 }
 
-let lastBossCutInAt = 0;
-
-function spawnBossCutIn(cardMeta, summonLabel, accentColor, delay = 0) {
-  if (!cardMeta || !isBossMonster(cardMeta) || prefersReducedMotion() || typeof document === 'undefined') return;
-  const now = performance.now();
-  if (now - lastBossCutInAt < 900) return;
-  lastBossCutInAt = now;
-
-  const atkVal = cardMeta.atk !== undefined && cardMeta.atk !== null ? cardMeta.atk : '?';
-  const defPart = cardMeta.frame === 'LINK'
-    ? ` / LINK-${cardMeta.linkRating || '?'}`
-    : (cardMeta.def !== undefined && cardMeta.def !== null ? ` / DEF ${cardMeta.def}` : '');
-  const artUrl = getCardArtUrl(cardMeta);
-  const name = cardMeta.name || cardMeta.nameEn || 'Boss Monster';
-  const el = document.createElement('div');
-  el.className = 'vfx-boss-cutin';
-  el.style.setProperty('--cutin-accent', accentColor || '#f5c542');
-  el.innerHTML = `
-    <div class="vfx-boss-cutin-band">
-      <div class="vfx-boss-cutin-sheen" aria-hidden="true"></div>
-      <div class="vfx-boss-cutin-art"${artUrl ? ` style="background-image:url('${artUrl}')"` : ''}></div>
-      <div class="vfx-boss-cutin-meta">
-        <span class="vfx-boss-cutin-tag">${summonLabel}</span>
-        <strong class="vfx-boss-cutin-name"></strong>
-        <span class="vfx-boss-cutin-stats">ATK ${atkVal}${defPart}</span>
-      </div>
-    </div>
-  `;
-  const nameEl = el.querySelector('.vfx-boss-cutin-name');
-  if (nameEl) nameEl.textContent = name;
-  getVfxLayer().appendChild(el);
-
-  const anim = el.animate(
-    [
-      { transform: 'translate3d(-14%, -50%, 0) skewX(-8deg) scale(0.94)', opacity: 0 },
-      { transform: 'translate3d(0%, -50%, 0) skewX(-8deg) scale(1)', opacity: 1, offset: 0.14 },
-      { transform: 'translate3d(0%, -50%, 0) skewX(-8deg) scale(1)', opacity: 1, offset: 0.8 },
-      { transform: 'translate3d(12%, -50%, 0) skewX(-8deg) scale(1.03)', opacity: 0 }
-    ],
-    { duration: 1150, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-  );
-  attachVfxElement(el, anim, 1150 + delay);
+function spawnBossCutIn(cardMeta, summonLabel, accentColor, delay = 0, targetRect = null, extraOpts = {}) {
+  if (!cardMeta || prefersReducedMotion() || typeof document === 'undefined') return false;
+  return launchBossCutInStage(cardMeta, {
+    summonLabel,
+    accentColor,
+    delay,
+    targetRect,
+    scheduleTimer: scheduleVfxTimer,
+    ...extraOpts
+  });
 }
 
 function spawnCallout() {
@@ -570,7 +545,8 @@ function spawnCinematicSummonVfx(frame, rect, cardEl, materialRects, delay = 0, 
   const c = rectCenter(rect);
   if (!c) return;
   const spec = SUMMON_CINEMATIC_SPECS[frame];
-  const isBoss = isBossMonster(cardMeta);
+  const willCutIn = shouldTriggerBossCutIn(cardMeta);
+  const isBoss = isBossMonster(cardMeta) || isBossCutInEligible(cardMeta);
   const pts = rectsToPoints(materialRects);
   const levelOrRank = Number(cardMeta?.rank || cardMeta?.level || 0) || 0;
   const cardName = cardMeta?.name || cardMeta?.nameEn || '';
@@ -585,15 +561,17 @@ function spawnCinematicSummonVfx(frame, rect, cardEl, materialRects, delay = 0, 
       materialPoints: pts,
       cardName,
       levelOrRank,
-      isBoss,
+      isBoss: false,
       vfx3d,
       sfx
     });
   }, delay);
 
-  if (isBoss) {
+  if (willCutIn) {
     scheduleVfxTimer(() => triggerPlaymatMicroShake(true), slamDelay);
-    spawnBossCutIn(cardMeta, spec?.label || `${frame} SUMMON`, spec?.accent || '#f5c542', cutInDelay);
+    spawnBossCutIn(cardMeta, spec?.label || `${frame} SUMMON`, spec?.accent || '#f5c542', cutInDelay, rect, { playAudio: true });
+  } else if (isBoss) {
+    scheduleVfxTimer(() => triggerPlaymatMicroShake(false), slamDelay);
   }
   animateCardSlam(cardEl, slamDelay, frameBudget, isBoss);
 }
@@ -613,15 +591,16 @@ function spawnXyzSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget =
 function spawnLinkSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
   const c = rectCenter(rect);
   if (!c) return;
-  const isBoss = isBossMonster(cardMeta);
+  const willCutIn = shouldTriggerBossCutIn(cardMeta);
+  const isBoss = isBossMonster(cardMeta) || isBossCutInEligible(cardMeta);
   const pts = rectsToPoints(materialRects);
   scheduleVfxTimer(() => {
     vfx3d.playLink3d(c.x, c.y, pts);
-    sfx.playSummon('LINK', rect, isBoss);
-    if (isBoss) triggerPlaymatMicroShake(false);
+    sfx.playSummon('LINK', rect, false);
+    if (isBoss) triggerPlaymatMicroShake(willCutIn);
   }, delay);
   animateCardSlam(cardEl, delay + 200, frameBudget, isBoss);
-  if (isBoss) spawnBossCutIn(cardMeta, 'LINK SUMMON', '#38bdf8', delay + 80);
+  if (willCutIn) spawnBossCutIn(cardMeta, 'LINK SUMMON', '#38bdf8', delay + 90, rect, { playAudio: true });
 }
 
 function spawnRitualSummonVfx(rect, cardEl, materialRects, delay = 0, frameBudget = null, cardMeta = null) {
@@ -1342,7 +1321,8 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
         spawnTributeSummonVfx(toRect, cardEl, mats, delay, frameBudget, ev.meta);
       } else {
         const originRect = summonOriginMap.get(i) || null;
-        const isMainBoss = isBossMonster(ev.meta);
+        const willCutIn = shouldTriggerBossCutIn(ev.meta);
+        const isMainBoss = isBossMonster(ev.meta) || isBossCutInEligible(ev.meta);
         if (originRect && cardEl && toRect && !frameBudget.animatedEls.has(cardEl)) {
           frameBudget.animatedEls.add(cardEl);
           animateElementFlight(cardEl, originRect, toRect, { duration: 250, delay, startScale: 1.06, midScale: 1.12 });
@@ -1357,7 +1337,6 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
           );
           if (hasBothScales && (specialSummonCountThisBatch >= 2 || ev.meta?.isPendulum)) {
             spawnPendulumBeamVfx(toRect, ev.controller, myIdx, delay);
-            if (isMainBoss) scheduleVfxTimer(() => sfx.playBossCutIn(), delay + 60);
           } else {
             const matPts = mats.length > 0 ? rectsToPoints(mats) : [];
             scheduleVfxTimer(() => {
@@ -1369,19 +1348,21 @@ function playEventDrivenAnimations(prev, newState, myIdx, filteredEvents = null)
                   vfx3d.playSummonSlam3d(c.x, c.y, isMainBoss ? '#f5c542' : '#2dd4bf');
                 }
               }
-              sfx.playSummon('SPECIAL', toRect, isMainBoss);
+              sfx.playSummon('SPECIAL', toRect, false);
             }, delay);
           }
         } else {
           scheduleVfxTimer(() => {
             const c = rectCenter(toRect);
             if (c) vfx3d.playSummonSlam3d(c.x, c.y, isMainBoss ? '#f5c542' : '#38bdf8');
-            sfx.playSummon('NORMAL', toRect, isMainBoss);
+            sfx.playSummon('NORMAL', toRect, false);
           }, delay);
         }
-        if (isMainBoss) {
+        if (willCutIn) {
+          scheduleVfxTimer(() => triggerPlaymatMicroShake(true), delay);
+          spawnBossCutIn(ev.meta, ev.summonKind === 'SPECIAL' ? 'SPECIAL SUMMON' : 'BOSS SUMMON', '#f5c542', delay + 40, toRect, { playAudio: true });
+        } else if (isMainBoss) {
           scheduleVfxTimer(() => triggerPlaymatMicroShake(false), delay);
-          spawnBossCutIn(ev.meta, ev.summonKind === 'SPECIAL' ? 'SPECIAL SUMMON' : 'BOSS SUMMON', '#f5c542', delay + 40);
         }
       }
       stepOrder++;
@@ -1692,11 +1673,11 @@ function playLegacyBoardDiffAnimations(prev, newState, myIdx) {
       else if (card.frame === MONSTER_FRAMES.LINK) spawnLinkSummonVfx(toRect, cardEl, [], 0, null, card);
       else if (card.frame === 'RITUAL') spawnRitualSummonVfx(toRect, cardEl, [], 0, null, card);
       else if (isLegacyTribute && tributedRects.length > 0) spawnTributeSummonVfx(toRect, cardEl, tributedRects, 0, null, card);
-      else if (isBossMonster(card)) {
+      else if (isBossMonster(card) || isBossCutInEligible(card)) {
         const c = rectCenter(toRect);
         if (c) vfx3d.playSummonSlam3d(c.x, c.y, '#f5c542');
-        sfx.playSummon('SPECIAL', toRect, true);
-        spawnBossCutIn(card, 'BOSS SUMMON', '#f5c542', 40);
+        sfx.playSummon('SPECIAL', toRect, false);
+        spawnBossCutIn(card, 'BOSS SUMMON', '#f5c542', 40, toRect, { playAudio: true });
       }
       else if (card.kind === 'SPELL' && card.position !== POSITIONS.SET) spawnSpellActivationVfx(toRect, card, cardEl, null);
       else spawnSummonBurst(toRect, card);

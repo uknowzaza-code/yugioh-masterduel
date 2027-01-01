@@ -98,7 +98,14 @@ import {
 } from '/js/effectChoiceModal.js';
 import { mountLingeringHud } from '/js/lingeringHud.js';
 import { sfx } from '/js/audioEngine.js';
-import { getCutoutArtDataUrl } from './cardCutout.js';
+import { getCutoutArtDataUrl, prewarmBossCutouts } from './cardCutout.js';
+import {
+  getBossCutInMode,
+  cycleBossCutInMode,
+  resetBossCutInDuelState,
+  launchBossCutInStage,
+  isBossCutInEligible
+} from './bossCutIn.js';
 
 const DUEL_3D_VIEW_KEY = 'ygo_md_3d_view';
 
@@ -154,6 +161,85 @@ function syncAudioAnd3dButtons() {
   if (menuBtn3d) menuBtn3d.setAttribute('aria-pressed', String(view3dOn));
   const menu3d = document.getElementById('menu-3d-label');
   if (menu3d) menu3d.textContent = view3dOn ? '3D View: ON' : '3D View: OFF';
+
+  const cutInMode = getBossCutInMode();
+  const lang = typeof appState !== 'undefined' ? appState.lang : 'en';
+  const cutInActive = cutInMode !== 'off';
+  const railCutInKey = cutInMode === 'always' ? 'cutInRailAlways' : (cutInMode === 'off' ? 'cutInRailOff' : 'cutInRailOnce');
+  const menuCutInKey = cutInMode === 'always' ? 'cutInMenuAlways' : (cutInMode === 'off' ? 'cutInMenuOff' : 'cutInMenuOnce');
+  const cutInBtn = document.getElementById('btn-toggle-cutin');
+  if (cutInBtn) {
+    cutInBtn.classList.toggle('is-active', cutInActive);
+    cutInBtn.dataset.cutinMode = cutInMode;
+    cutInBtn.setAttribute('aria-pressed', String(cutInActive));
+    cutInBtn.title = t(lang, 'cutInToggleTitle');
+  }
+  const railCutInLabel = document.getElementById('rail-cutin-label');
+  if (railCutInLabel) railCutInLabel.textContent = t(lang, railCutInKey);
+  const menuCutInBtn = document.getElementById('btn-menu-cutin');
+  if (menuCutInBtn) {
+    menuCutInBtn.setAttribute('aria-pressed', String(cutInActive));
+    menuCutInBtn.dataset.cutinMode = cutInMode;
+  }
+  const menuCutInLabel = document.getElementById('menu-cutin-label');
+  if (menuCutInLabel) menuCutInLabel.textContent = t(lang, menuCutInKey);
+}
+
+function resolveDeckPreviewMonster(deck) {
+  if (!deck) return null;
+  const cover = deck.coverCardId ? getCardById(deck.coverCardId) : null;
+  if (cover && cover.kind === 'MONSTER') return cover;
+  const extraIds = Array.isArray(deck.extraDeckRecipe) ? deck.extraDeckRecipe : [];
+  const mainIds = Array.isArray(deck.mainDeckRecipe) ? deck.mainDeckRecipe : [];
+  let firstMonster = null;
+  for (const rawId of [...extraIds, ...mainIds]) {
+    const id = typeof rawId === 'string' ? rawId : rawId?.id;
+    const card = id ? getCardById(id) : null;
+    if (!card || card.kind !== 'MONSTER') continue;
+    if (!firstMonster) firstMonster = card;
+    if (isBossMonster(card)) return card;
+  }
+  return firstMonster;
+}
+
+function prepareDuelBossCutIns(deckIds = []) {
+  const aceKeys = [];
+  const prewarmCandidates = [];
+  const seenPrewarm = new Set();
+
+  for (const deckId of deckIds) {
+    if (!deckId) continue;
+    const deck = getPresetDeckById(deckId);
+    if (!deck) continue;
+    if (deck.coverCardId) {
+      const coverCard = getCardById(deck.coverCardId);
+      if (coverCard && coverCard.kind === 'MONSTER') {
+        aceKeys.push(coverCard.passcode || coverCard.id);
+        const key = String(coverCard.passcode || coverCard.id);
+        if (!seenPrewarm.has(key)) {
+          seenPrewarm.add(key);
+          prewarmCandidates.push(coverCard);
+        }
+      }
+    }
+    const recipes = [
+      ...(Array.isArray(deck.extraDeckRecipe) ? deck.extraDeckRecipe : []),
+      ...(Array.isArray(deck.mainDeckRecipe) ? deck.mainDeckRecipe : [])
+    ];
+    for (const entry of recipes) {
+      const id = typeof entry === 'string' ? entry : entry?.id;
+      const card = id ? getCardById(id) : null;
+      if (!card || card.kind !== 'MONSTER') continue;
+      if (!isBossCutInEligible(card, aceKeys)) continue;
+      const key = String(card.passcode || card.id);
+      if (seenPrewarm.has(key)) continue;
+      seenPrewarm.add(key);
+      prewarmCandidates.push(card);
+    }
+  }
+
+  resetBossCutInDuelState(aceKeys);
+  prewarmBossCutouts(prewarmCandidates, { maxCount: 6 });
 }
 
 apply3dViewClass(getSaved3dView());
@@ -930,6 +1016,7 @@ function renderSelectedDeckSummary() {
       </div>
       <div class="deck-summary-actions">
         <button type="button" class="btn-gold btn-sm" id="btn-edit-selected-deck" title="${lang === 'en' ? 'Open Master Duel Deck Editor to add or remove any card' : 'เปิด Deck Editor เพื่อเพิ่มหรือลบการ์ดได้ทุกใบ'}">${lang === 'en' ? 'Edit Deck' : 'แก้ไขเด็ค'}</button>
+        <button type="button" class="btn-outline btn-cutin-preview" id="btn-preview-selected-cutin" title="${lang === 'en' ? 'Preview this deck Ace Full-Stage Boss Cut-In' : 'ทดสอบแสดงบอสคัตอินของการ์ดเอซประจำเด็คนี้'}">${escapeHtml(t(lang, 'previewCutInBtn'))}</button>
         <button type="button" class="btn-outline" id="btn-copy-selected-ydk" title="${lang === 'en' ? 'Copy deck as YDK to clipboard' : 'คัดลอกเด็คนี้เป็นโค้ด YDK ลง Clipboard'}">Copy YDK</button>
         <button type="button" class="btn-outline" id="btn-copy-selected-ydke" title="${lang === 'en' ? 'Copy deck as YDKE link to clipboard' : 'คัดลอกเด็คนี้เป็นลิงก์ YDKE (ydke://...) ลง Clipboard'}">Copy YDKE</button>
         <button type="button" class="btn-outline" id="btn-inspect-selected-deck">${iconSvg('inspect')}<span class="btn-label">${escapeHtml(stripLeadingEmoji(t(lang, 'inspectDeckBtn')))}</span></button>
@@ -946,6 +1033,18 @@ function renderSelectedDeckSummary() {
 
   document.getElementById('btn-edit-selected-deck')?.addEventListener('click', () => {
     deckEditorController.open(deck);
+  });
+  document.getElementById('btn-preview-selected-cutin')?.addEventListener('click', () => {
+    const monster = resolveDeckPreviewMonster(deck);
+    if (!monster) {
+      showToast(t(appState.lang, 'previewCutInNoMonster'));
+      return;
+    }
+    launchBossCutInStage(monster, {
+      forcePreview: true,
+      isDeckAce: true,
+      cameraPunch: false
+    });
   });
   document.getElementById('btn-copy-selected-ydk')?.addEventListener('click', () => {
     copyDeckToClipboard(deck);
@@ -1582,6 +1681,7 @@ function initMultiplayerManager() {
       cancelStateSyncPlayback({ clearDuelId: true });
       clearDuelVfxLayer();
       resetTurnChangeBannerQueue();
+      prepareDuelBossCutIns([appState.selectedDeckId]);
       if (!rejoined) resetBoardCamera();
       const orderNote = rpsSummary && typeof appState.lastRpsSeat === 'number'
         ? (rpsSummary.firstSeat === appState.lastRpsSeat
@@ -1930,6 +2030,7 @@ function launchSoloAfterRps(ctx, firstPlayer = 'human') {
   cancelStateSyncPlayback({ clearDuelId: true });
   clearDuelVfxLayer();
   resetTurnChangeBannerQueue();
+  prepareDuelBossCutIns([ctx.playerDeckId, ctx.aiDeckId]);
   resetBoardCamera();
 
   const dlg = document.getElementById('dialog-rps');
@@ -1962,6 +2063,7 @@ function launchSandboxAfterRps(ctx, firstSeat = 0) {
   cancelStateSyncPlayback({ clearDuelId: true });
   clearDuelVfxLayer();
   resetTurnChangeBannerQueue();
+  prepareDuelBossCutIns([ctx.p0DeckId, ctx.p1DeckId]);
   resetBoardCamera();
   appState.localEngine = new DuelEngine({
     p0Name: ctx.p0Name,
@@ -7727,6 +7829,7 @@ function applyI18n() {
   refreshEffectChoiceModalLabels(getEffectChoiceLabels);
   appState.lingeringHud?.refreshLanguage();
   syncBoardCameraLabels(lang);
+  syncAudioAnd3dButtons();
 
   populateAiDeckDropdown();
   renderDeckSelector();
@@ -8265,6 +8368,13 @@ window.addEventListener('DOMContentLoaded', () => {
   };
   document.getElementById('btn-toggle-3d')?.addEventListener('click', handleToggle3d);
   document.getElementById('btn-menu-3d')?.addEventListener('click', handleToggle3d);
+  const handleCycleCutIn = () => {
+    cycleBossCutInMode();
+    sfx.playClick();
+    syncAudioAnd3dButtons();
+  };
+  document.getElementById('btn-toggle-cutin')?.addEventListener('click', handleCycleCutIn);
+  document.getElementById('btn-menu-cutin')?.addEventListener('click', handleCycleCutIn);
 
   // Interactive 3D Playmat Camera (Pan, Tilt & Orbit)
   initBoardCamera({
